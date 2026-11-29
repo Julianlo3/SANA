@@ -6,6 +6,7 @@ import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
 import { formatRelativeDate } from "@/lib/format/date-time";
 import ConsultantHeader from "../components/consultant-header";
+import ConsultantContactCard from "../components/consultant-contact-card";
 import { useConsultantRecord } from "../hooks/use-consultant-record";
 import { getConsultantForAssistant } from "../services/consultants-service";
 import type { ConsultantSummary } from "../types/consultant-types";
@@ -63,19 +64,10 @@ export default function ConsultantSummaryPage({ consultantId }: Props) {
             identityDocument={consultant.identityDocument}
           />
 
-          <div className="grid gap-4 rounded-2xl border border-border bg-surface p-6 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
-                Correo
-              </p>
-              <p className="mt-1 text-sm text-text">{consultant.email}</p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
-                Teléfono
-              </p>
-              <p className="mt-1 text-sm text-text">{consultant.phone}</p>
-            </div>
+          <ConsultantContactCard
+            email={consultant.email}
+            phone={consultant.phone}
+          >
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
                 Profesional asignado
@@ -94,7 +86,7 @@ export default function ConsultantSummaryPage({ consultantId }: Props) {
                   : "Sin citas registradas"}
               </p>
             </div>
-          </div>
+          </ConsultantContactCard>
 
           <div className="flex items-start gap-2 rounded-2xl border border-dashed border-border bg-surface-muted p-4 text-xs text-text-subtle">
             <Lock size={16} className="mt-0.5 shrink-0" aria-hidden />

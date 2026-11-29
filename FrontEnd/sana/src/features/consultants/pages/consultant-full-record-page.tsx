@@ -9,6 +9,7 @@ import {
   formatDateTime,
 } from "@/features/appointments/lib/appointment-format";
 import ConsultantHeader from "../components/consultant-header";
+import ConsultantContactCard from "../components/consultant-contact-card";
 import { useConsultantRecord } from "../hooks/use-consultant-record";
 import { getConsultantForPsychologist } from "../services/consultants-service";
 import type {
@@ -77,20 +78,10 @@ export default function ConsultantFullRecordPage({ consultantId }: Props) {
             identityDocument={consultant.identityDocument}
           />
 
-          <div className="grid gap-4 rounded-2xl border border-border bg-surface p-6 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
-                Correo
-              </p>
-              <p className="mt-1 text-sm text-text">{consultant.email}</p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
-                Teléfono
-              </p>
-              <p className="mt-1 text-sm text-text">{consultant.phone}</p>
-            </div>
-          </div>
+          <ConsultantContactCard
+            email={consultant.email}
+            phone={consultant.phone}
+          />
 
           <AppointmentSection
             title="Citas realizadas"
