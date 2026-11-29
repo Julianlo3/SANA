@@ -89,7 +89,7 @@ function merge(blocks: TimeRange[]): TimeRange[] {
   const merged: TimeRange[] = [];
 
   for (const block of sorted) {
-    const previous = merged[merged.length - 1];
+    const previous = merged.at(-1);
     if (!previous || block.start > previous.end) {
       merged.push({ ...block });
     } else {

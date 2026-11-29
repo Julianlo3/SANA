@@ -18,8 +18,7 @@ const sizes = {
  */
 export default function LoadingSpinner({ label, size = "md" }: Props) {
   return (
-    <span
-      role={label ? "status" : undefined}
+    <output
       aria-live={label ? "polite" : undefined}
       aria-hidden={label ? undefined : true}
       className="inline-flex items-center gap-2"
@@ -28,6 +27,6 @@ export default function LoadingSpinner({ label, size = "md" }: Props) {
         className={`inline-block shrink-0 animate-spin rounded-full border-current border-r-transparent text-primary motion-reduce:animate-none ${sizes[size]}`}
       />
       {label && <span>{label}</span>}
-    </span>
+    </output>
   );
 }

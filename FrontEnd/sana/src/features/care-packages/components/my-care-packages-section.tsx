@@ -188,11 +188,14 @@ export default function MyCarePackagesSection() {
     );
     const canBookFollowUp =
       carePackage.state === "finalizado" && followUpRestriction === null;
+    const isTargetPackage = navigationPackage?.id === carePackage.id;
+    const isFollowUpNavigation =
+      navigationTarget?.bookingMode === "follow-up";
+    const canOpenTargetPackage = isFollowUpNavigation
+      ? canBookFollowUp
+      : canBook && occupiedCount < carePackage.sessionLimit;
     const isBookingOpen = navigationPackage
-      ? navigationPackage.id === carePackage.id &&
-        (navigationTarget?.bookingMode === "follow-up"
-          ? canBookFollowUp
-          : canBook && occupiedCount < carePackage.sessionLimit)
+      ? isTargetPackage && canOpenTargetPackage
       : bookingPackageId === carePackage.id;
     let bookingButtonLabel = "Solicitar una cita";
     if (canBookFollowUp) {

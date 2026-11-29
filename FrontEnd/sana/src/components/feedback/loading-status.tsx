@@ -25,12 +25,12 @@ export default function LoadingStatus({
   placement = "section",
 }: Props) {
   return (
-    <div
-      role="status"
+    <output
+      aria-live="polite"
       className={`flex items-center gap-2 text-sm text-text-muted ${placementClasses[placement]} ${className}`}
     >
       <LoadingSpinner size={placement === "inline" ? "sm" : "md"} />
       {label}
-    </div>
+    </output>
   );
 }

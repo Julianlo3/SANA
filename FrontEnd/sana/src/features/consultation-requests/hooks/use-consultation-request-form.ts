@@ -15,7 +15,6 @@ import type {
   ConsultantAvailabilitySlot,
   ConsultationRequestPayload,
   Gender,
-  GuardianRelationshipId,
   PatientType,
 } from "../types/consultation-request-types";
 import {
@@ -308,7 +307,7 @@ export function useConsultationRequestForm(patientType: PatientType) {
    * @returns Nothing.
    */
   const setRelationship = useCallback(
-    (relationship: GuardianRelationshipId | "") => {
+    (relationship: number | "") => {
       setValue("relationship", relationship);
     },
     [setValue],
@@ -454,7 +453,7 @@ export function useConsultationRequestForm(patientType: PatientType) {
           dependentBirthdate: submitted.minorBirthDate,
           dependentGender: submitted.minorGender as Gender,
           dependentContactNumber: submitted.phone.trim(),
-          relationshipId: submitted.relationship as GuardianRelationshipId,
+          relationshipId: submitted.relationship as number,
           dependentTermsAccepted: submitted.hasAcceptedMinorDataPolicy,
           appType: submitted.appType as AppointmentMode,
           appReason: submitted.consultationReason.trim(),

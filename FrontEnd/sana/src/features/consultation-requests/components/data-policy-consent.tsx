@@ -65,6 +65,7 @@ export default function DataPolicyConsent({
   const placeholder = unavailable
     ? DATA_POLICY.unavailableLabel
     : DATA_POLICY.loadingLabel;
+  const isLoading = !text && state.status === "loading";
 
   return (
     <div>
@@ -83,16 +84,14 @@ export default function DataPolicyConsent({
         />
 
         <span className="text-xs leading-relaxed text-text-muted">
-          {text ? (
-            <LegalLinksText text={text} />
-          ) : state.status === "loading" ? (
-            <span role="status" className="inline-flex items-center gap-2">
+            {text && <LegalLinksText text={text} />}
+            {!text && isLoading && (
+              <output aria-live="polite" className="inline-flex items-center gap-2">
               <LoadingSpinner size="sm" />
               {placeholder}
-            </span>
-          ) : (
-            placeholder
+              </output>
           )}
+            {!text && !isLoading && placeholder}
           {!(text && mentionsPrivacyPolicy(text)) && (
             <>
               {" "}

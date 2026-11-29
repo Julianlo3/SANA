@@ -20,9 +20,9 @@ describe("public appointment mode validation", () => {
     });
 
     it("allows different dependent and guardian documents", () => {
-      expect(validateDistinctIdentityDocuments("12345678", "87654321")).toBe(
-        undefined,
-      );
+      expect(
+        validateDistinctIdentityDocuments("12345678", "87654321"),
+      ).toBeUndefined();
     });
 
     it("reports matching documents on the public guardian form", () => {

@@ -55,6 +55,13 @@ type PatientFilter =
   | typeof SELF_PATIENT_FILTER
   | `dependent:${number}`;
 
+function scrollToDependents() {
+  document.getElementById("mis-dependientes")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start",
+  });
+}
+
 /**
  * Checks whether a select value identifies a supported patient filter.
  * @param value Candidate filter value.
@@ -291,13 +298,6 @@ export default function MyRequestsSection() {
   ) {
     setIsNewRequestOpen(false);
     requests.reload(notice);
-  }
-
-  function scrollToDependents() {
-    document.getElementById("mis-dependientes")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
   }
 
   return (
