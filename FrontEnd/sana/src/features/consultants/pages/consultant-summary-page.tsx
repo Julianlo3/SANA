@@ -1,12 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft, Lock } from "lucide-react";
-import InlineMessage from "@/components/feedback/inline-message";
-import LoadingStatus from "@/components/feedback/loading-status";
+import { Lock } from "lucide-react";
 import { formatRelativeDate } from "@/lib/format/date-time";
-import ConsultantHeader from "../components/consultant-header";
-import ConsultantContactCard from "../components/consultant-contact-card";
+import ConsultantRecordLayout from "../components/consultant-record-layout";
 import { useConsultantRecord } from "../hooks/use-consultant-record";
 import { getConsultantForAssistant } from "../services/consultants-service";
 import type { ConsultantSummary } from "../types/consultant-types";
@@ -34,40 +30,13 @@ export default function ConsultantSummaryPage({ consultantId }: Props) {
   );
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link
-        href="/consultantes"
-        className="inline-flex items-center gap-2 text-sm text-text-muted transition hover:text-primary"
-      >
-        <ArrowLeft size={16} aria-hidden />
-        Volver al listado
-      </Link>
-
-      {isLoading && (
-        <LoadingStatus
-          className="mt-8"
-          label="Cargando ficha…"
-          placement="section"
-        />
-      )}
-
-      {loadError && (
-        <div className="mt-8">
-          <InlineMessage tone="error">{loadError}</InlineMessage>
-        </div>
-      )}
-
-      {consultant && (
-        <div className="mt-6 space-y-6">
-          <ConsultantHeader
-            fullName={consultant.fullName}
-            identityDocument={consultant.identityDocument}
-          />
-
-          <ConsultantContactCard
-            email={consultant.email}
-            phone={consultant.phone}
-          >
+    <ConsultantRecordLayout
+      consultant={consultant}
+      isLoading={isLoading}
+      loadError={loadError}
+      contactDetails={
+        consultant && (
+          <>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-text-subtle">
                 Profesional asignado
@@ -86,15 +55,19 @@ export default function ConsultantSummaryPage({ consultantId }: Props) {
                   : "Sin citas registradas"}
               </p>
             </div>
-          </ConsultantContactCard>
-
+          </>
+        )
+      }
+    >
+      {consultant && (
+        <>
           <div className="flex items-start gap-2 rounded-2xl border border-dashed border-border bg-surface-muted p-4 text-xs text-text-subtle">
             <Lock size={16} className="mt-0.5 shrink-0" aria-hidden />
             El motivo de consulta y las observaciones de la atención son
             visibles únicamente para el profesional tratante.
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </ConsultantRecordLayout>
   );
 }
