@@ -60,13 +60,11 @@ export default function ConsultantSummaryPage({ consultantId }: Props) {
       }
     >
       {consultant && (
-        <>
-          <div className="flex items-start gap-2 rounded-2xl border border-dashed border-border bg-surface-muted p-4 text-xs text-text-subtle">
-            <Lock size={16} className="mt-0.5 shrink-0" aria-hidden />
-            El motivo de consulta y las observaciones de la atención son
-            visibles únicamente para el profesional tratante.
-          </div>
-        </>
+        <div className="flex items-start gap-2 rounded-2xl border border-dashed border-border bg-surface-muted p-4 text-xs text-text-subtle">
+          <Lock size={16} className="mt-0.5 shrink-0" aria-hidden />
+          El motivo de consulta y las observaciones de la atención son visibles
+          únicamente para el profesional tratante.
+        </div>
       )}
     </ConsultantRecordLayout>
   );
