@@ -1,4 +1,5 @@
 import { ApiError } from "@/types/api-types";
+import { withLoadingActivity } from "@/services/api/loading-activity";
 
 /**
  * Defines the request options type.
@@ -96,41 +97,43 @@ export async function request<T>(
   path: string,
   { method = "GET", body, signal }: RequestOptions = {},
 ): Promise<T> {
-  let response: Response;
+  return withLoadingActivity(async () => {
+    let response: Response;
 
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      signal,
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError("No pudimos conectarnos con el servidor.", 0);
-  }
+    try {
+      response = await fetch(`${API_URL}${path}`, {
+        method,
+        signal,
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError("No pudimos conectarnos con el servidor.", 0);
+    }
 
-  if (response.status === 204) return undefined as T;
+    if (response.status === 204) return undefined as T;
 
-  const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch(() => null);
 
-  if (!response.ok) {
-    const details = payload as BackendErrorBody;
+    if (!response.ok) {
+      const details = payload as BackendErrorBody;
 
-    const message =
-      typeof details?.message === "string"
-        ? details.message
-        : (STATUS_MESSAGES[response.status] ?? "Ocurrió un error inesperado.");
+      const message =
+        typeof details?.message === "string"
+          ? details.message
+          : (STATUS_MESSAGES[response.status] ?? "Ocurrió un error inesperado.");
 
-    throw new ApiError(
-      message,
-      response.status,
-      details?.errors ?? readFieldIssues(details?.message),
-      typeof details?.error === "string" ? details.error : null,
-    );
-  }
+      throw new ApiError(
+        message,
+        response.status,
+        details?.errors ?? readFieldIssues(details?.message),
+        typeof details?.error === "string" ? details.error : null,
+      );
+    }
 
-  return payload as T;
+    return payload as T;
+  });
 }
 
 /**

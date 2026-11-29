@@ -1,6 +1,6 @@
 import { format, startOfDay } from "date-fns";
 import type {
-  RecurringScheduleBlock,
+  RecurringScheduleRule,
   ScheduleBlock,
 } from "../types/schedule-types";
 import type { CalendarEvent } from "../types/calendar-types";
@@ -117,7 +117,7 @@ export function appointmentsToEvents(
  * @returns Calendar events for matching rule occurrences.
  */
 export function recurringBlocksToEvents(
-  rules: RecurringScheduleBlock[],
+  rules: RecurringScheduleRule[],
   rangeStart: Date,
   rangeEnd: Date,
 ): CalendarEvent[] {

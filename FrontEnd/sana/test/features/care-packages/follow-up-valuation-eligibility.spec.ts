@@ -84,4 +84,92 @@ describe("follow-up valuation eligibility", () => {
       ).toContain("valoración en curso");
     },
   );
+
+  it("allows follow-up after the referred appointment is discarded", () => {
+    const carePackage = createPackage();
+
+    expect(
+      getFollowUpValuationRestriction(carePackage, [carePackage], [
+        createRequest({
+          appState: "realizada",
+          appCreatedAt: "2026-10-10T10:00:00.000Z",
+          referredToPsychologistId: 12,
+        }),
+        createRequest({
+          appId: 10,
+          appState: "descartada",
+          appCreatedAt: "2026-10-10T10:00:00.000Z",
+        }),
+      ]),
+    ).toBeNull();
+  });
+
+  it("blocks a completed valuation after package closure when it was not referred", () => {
+    const carePackage = createPackage();
+
+    expect(
+      getFollowUpValuationRestriction(carePackage, [carePackage], [
+        createRequest({
+          appState: "realizada",
+          appCreatedAt: "2026-10-10T10:00:00.000Z",
+        }),
+      ]),
+    ).toContain("valoración en curso");
+  });
+
+  it("uses dependent IDs instead of names when matching an open valuation", () => {
+    const carePackage = createPackage({ patientDependentId: 7 });
+
+    expect(
+      getFollowUpValuationRestriction(carePackage, [carePackage], [
+        createRequest({
+          appState: "pendiente",
+          patientName: "Nombre antiguo",
+          patientDependentId: 7,
+        }),
+      ]),
+    ).not.toBeNull();
+    expect(
+      getFollowUpValuationRestriction(carePackage, [carePackage], [
+        createRequest({
+          appState: "pendiente",
+          patientDependentId: 8,
+        }),
+      ]),
+    ).toBeNull();
+  });
+
+  it("uses dependent IDs instead of names when comparing packages", () => {
+    const carePackage = createPackage({ patientDependentId: 7 });
+
+    expect(
+      getFollowUpValuationRestriction(
+        carePackage,
+        [
+          carePackage,
+          createPackage({
+            id: 2,
+            state: "activo",
+            patientDependentId: 8,
+          }),
+        ],
+        [],
+      ),
+    ).toBeNull();
+    expect(
+      getFollowUpValuationRestriction(
+        carePackage,
+        [
+          carePackage,
+          createPackage({
+            id: 2,
+            state: "activo",
+            patientDependentId: 7,
+            patientName: "Nombre actualizado",
+          }),
+        ],
+        [],
+      ),
+    ).not.toBeNull();
+  });
 });

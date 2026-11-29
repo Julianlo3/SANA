@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowLeft, GitBranch, Lock, MapPin, Video } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import Button from "@/components/ui/button";
 import AppointmentStateBadge from "../components/appointment-state-badge";
 import SlotPicker from "../components/slot-picker";
@@ -97,7 +98,11 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
     return (
       <div className="mx-auto max-w-3xl">
         {backLink}
-        <p className="mt-8 text-sm text-text-subtle">Cargando solicitud…</p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando solicitud…"
+          placement="section"
+        />
       </div>
     );
   }

@@ -50,5 +50,60 @@ export type MyRequest = {
   appCreatedAt: string;
   patientType: PatientType;
   patientName: string;
+  patientDependentId?: number | null;
   psychologistName: string | null;
+  referredToPsychologistId?: number | null;
+};
+
+/** Eligibility details returned for a registered dependent. */
+export type DependentEligibility = {
+  isMinor: boolean;
+  hasPriorAppointments: boolean;
+  hasOpenValuation: boolean;
+  carePackageState: "activo" | "sugerido" | "finalizado" | null;
+  canRequestValuation: boolean;
+  canSelectFirstSlot: boolean;
+  blockingReason:
+    | "DEPENDENT_MUST_BE_MINOR"
+    | "ACTIVE_CARE_PACKAGE_EXISTS"
+    | "SUGGESTED_CARE_PACKAGE_PENDING"
+    | "FOLLOW_UP_VALUATION_REQUIRED_WITH_TREATING_PSYCHOLOGIST"
+    | "VALUATION_ALREADY_IN_PROGRESS"
+    | null;
+};
+
+/** Registered dependent returned by the consultant account endpoints. */
+export type MyDependent = {
+  depId: number;
+  name: string;
+  identityDocument: string;
+  birthdate: string;
+  gender: Gender | null;
+  relationshipId: number | null;
+  relationshipDescription: string | null;
+  assignedAt: string;
+  eligibility: DependentEligibility;
+};
+
+/** Payload for registering a dependent under the signed-in consultant. */
+export type RegisterDependentPayload = {
+  name: string;
+  identityDocument: string;
+  birthdate: string;
+  gender: Gender;
+  relationshipId: number;
+};
+
+/** Payload for requesting a valuation for a registered dependent. */
+export type DependentAppointmentRequestPayload = {
+  appType: "presencial" | "virtual";
+  appDate?: string;
+  appReason?: string;
+  dependentTermsAccepted: true;
+};
+
+/** Result returned after creating a dependent appointment request. */
+export type DependentAppointmentRequestReceipt = {
+  appId: number;
+  message: string;
 };

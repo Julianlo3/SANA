@@ -15,7 +15,7 @@ export type ScheduleBlock = {
 };
 
 /** Weekly recurring block with an optional validity end date. */
-export type RecurringScheduleBlock = {
+export type RecurringScheduleRule = {
   id: number;
   dayOfWeek: number;
   startTime: string;
@@ -23,6 +23,10 @@ export type RecurringScheduleBlock = {
   validFrom: string;
   validUntil: string | null;
   active: boolean;
+};
+
+/** Recurring rule with its appointment usage state. */
+export type RecurringScheduleBlock = RecurringScheduleRule & {
   hasAppointments: boolean;
 };
 

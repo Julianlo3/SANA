@@ -1,6 +1,7 @@
 "use client";
 
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextAreaField from "@/components/forms/text-area-field";
 import Button from "@/components/ui/button";
 import { TEXT_MAX_LENGTH } from "../config/content-sections";
@@ -31,9 +32,7 @@ export default function MissionVisionForm() {
 
   if (isLoading) {
     return (
-      <p className="py-12 text-center text-sm text-text-subtle">
-        Cargando información…
-      </p>
+      <LoadingStatus label="Cargando información…" placement="section" />
     );
   }
 

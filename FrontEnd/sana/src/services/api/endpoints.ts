@@ -18,6 +18,10 @@ export const ENDPOINTS = {
   consultationRequest: (id: number) => `/consultation-requests/${id}`,
   residenceZones: "/residence-zones",
   availableSlots: "/consultation-requests/available-slots",
+  appointmentRelationships: "/appointments/relationships",
+  myDependents: "/appointments/my-dependents",
+  myDependentRequest: (id: number) =>
+    `/appointments/my-dependents/${id}/request`,
 
   // Consultant endpoints.
   consultants: "/consultants",

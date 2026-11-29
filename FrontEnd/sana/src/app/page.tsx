@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import Link from "next/link";
 import {
   HeartHandshake,

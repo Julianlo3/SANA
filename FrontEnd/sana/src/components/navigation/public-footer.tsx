@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import Link from "next/link";
 import { Mail, MapPin, Phone, type LucideIcon } from "lucide-react";
 import { FOOTER_CONTENT } from "@/content/footer";
@@ -8,16 +8,22 @@ import { FOOTER_CONTENT } from "@/content/footer";
  */
 const { brand, contact, links, schedule, legalLinks, notice, legal } = FOOTER_CONTENT;
 
+/** Mapping of contact icon names to their corresponding Lucide icons */
 const CONTACT_ICONS: Record<(typeof contact.items)[number]["icon"], LucideIcon> = {
   location: MapPin,
   email: Mail,
   phone: Phone,
 };
 
+/** Title class for footer columns */
 const COLUMN_TITLE =
   "mb-3 font-display text-sm font-extrabold uppercase tracking-[0.06em] text-navy";
 
-// Soft break before the @ so the whole "@domain" wraps instead of splitting a word.
+/**
+ * Displays an email address with a soft break before the @ symbol.
+ * @param param0 The email address to display.
+ * @returns JSX element representing the email address.
+ */
 function EmailText({ email }: Readonly<{ email: string }>) {
   const [user, domain] = email.split("@");
   if (!domain) return email;

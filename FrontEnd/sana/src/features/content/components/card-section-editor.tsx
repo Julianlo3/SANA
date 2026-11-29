@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextAreaField from "@/components/forms/text-area-field";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
@@ -86,9 +87,7 @@ export default function CardSectionEditor({
 
   if (isLoading) {
     return (
-      <p className="py-12 text-center text-sm text-text-subtle">
-        Cargando información…
-      </p>
+      <LoadingStatus label="Cargando información…" placement="section" />
     );
   }
 

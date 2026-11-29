@@ -1,6 +1,7 @@
 "use client";
 
 import MyRequestsSection from "../components/my-requests-section";
+import MyDependentsSection from "../components/my-dependents-section";
 import OwnProfileSection from "../components/own-profile-section";
 import MyCarePackagesSection from "@/features/care-packages/components/my-care-packages-section";
 
@@ -15,6 +16,7 @@ export default function MyAccountPage() {
   return (
     <div className="space-y-10">
       <MyRequestsSection />
+      <MyDependentsSection />
       <MyCarePackagesSection />
       <OwnProfileSection />
     </div>

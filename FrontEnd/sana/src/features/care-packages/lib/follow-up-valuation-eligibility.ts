@@ -30,7 +30,17 @@ function normalizePatientName(name: string): string {
  */
 function isSamePackagePatient(left: CarePackage, right: CarePackage): boolean {
   if (left.patientType !== right.patientType) return false;
-  if (left.patientId != null && right.patientId != null) {
+  if (
+    left.patientDependentId !== undefined &&
+    right.patientDependentId !== undefined
+  ) {
+    return (
+      left.patientDependentId !== null &&
+      right.patientDependentId !== null &&
+      left.patientDependentId === right.patientDependentId
+    );
+  }
+  if (left.patientId !== undefined && right.patientId !== undefined) {
     return left.patientId === right.patientId;
   }
   return normalizePatientName(left.patientName) === normalizePatientName(right.patientName);
@@ -48,8 +58,12 @@ function isRequestForPackagePatient(
 ): boolean {
   return (
     carePackage.patientType === request.patientType &&
-    normalizePatientName(carePackage.patientName) ===
-      normalizePatientName(request.patientName)
+    (carePackage.patientDependentId !== undefined &&
+    request.patientDependentId !== undefined
+      ? carePackage.patientDependentId !== null &&
+        carePackage.patientDependentId === request.patientDependentId
+      : normalizePatientName(carePackage.patientName) ===
+        normalizePatientName(request.patientName))
   );
 }
 
@@ -97,6 +111,8 @@ export function getFollowUpValuationRestriction(
         request.appKind === "valoracion" &&
         (OPEN_APPOINTMENT_STATES.has(request.appState) ||
           (request.appState === "realizada" &&
+          (request.referredToPsychologistId === null ||
+            request.referredToPsychologistId === undefined) &&
             Date.parse(request.appCreatedAt) >
               Date.parse(carePackage.closedAt ?? carePackage.createdAt))),
     )
@@ -105,35 +121,4 @@ export function getFollowUpValuationRestriction(
   }
 
   return null;
-}
-
-/**
- * Finds a dependent's active or finalized package by their entered name.
- * @param patientName Dependent name entered in the request form.
- * @param packages Packages available in the consultant account.
- * @returns The matching package that should prevent a general valuation request, or null.
- */
-export function findDependentPackageForValuation(
-  patientName: string,
-  packages: readonly CarePackage[],
-): CarePackage | null {
-  const normalizedName = normalizePatientName(patientName);
-  if (!normalizedName) return null;
-
-  return (
-    packages
-      .filter(
-        (carePackage) =>
-          carePackage.patientType === "dependent" &&
-          normalizePatientName(carePackage.patientName) === normalizedName &&
-          (carePackage.state === "activo" ||
-            carePackage.state === "finalizado"),
-      )
-      .sort((left, right) => {
-        if (left.state !== right.state) {
-          return left.state === "activo" ? -1 : 1;
-        }
-        return right.createdAt.localeCompare(left.createdAt);
-      })[0] ?? null
-  );
 }

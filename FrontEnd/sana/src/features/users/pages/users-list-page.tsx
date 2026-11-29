@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, UserPlus } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import PageDecor from "@/components/ui/page-decor";
 import UserActionDialog from "../components/user-action-dialog";
 import UsersList from "../components/users-list";
 import { useUsersList } from "../hooks/use-users-list";
 
 /**
- * User management page.
+ * Renders the user management page.
  * The page composes the interface; `useUsersList` owns its behavior.
+ * @returns The rendered component.
  */
 export default function UsersListPage() {
   const searchParams = useSearchParams();
@@ -113,9 +115,11 @@ export default function UsersListPage() {
 
         <div className="mt-6">
           {isLoading ? (
-            <p className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-subtle">
-              Cargando usuarios…
-            </p>
+            <LoadingStatus
+              className="rounded-2xl border border-border bg-surface px-5 py-10"
+              label="Cargando usuarios…"
+              placement="section"
+            />
           ) : filteredUsers.length === 0 ? (
             <div className="rounded-2xl border border-border bg-surface px-5 py-12 text-center">
               <p className="text-sm text-text-muted">

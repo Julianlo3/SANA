@@ -40,6 +40,7 @@ type Props = {
   readonly confirmIdentityDocumentLabel?: string;
   readonly identityDocumentHint?: string;
   readonly identityDocumentPlaceholder?: string;
+  readonly showConfirmIdentityDocument?: boolean;
   readonly layout?: "grid" | "stacked";
 };
 
@@ -83,6 +84,7 @@ export default function DependentPersonFields({
   confirmIdentityDocumentLabel = "Confirma el documento del menor",
   identityDocumentHint,
   identityDocumentPlaceholder = "Solo números",
+  showConfirmIdentityDocument = true,
   layout = "grid",
 }: Props) {
   const fieldGroupClass =
@@ -136,21 +138,23 @@ export default function DependentPersonFields({
           onBlur={onIdentityDocumentBlur}
         />
       </div>
-      <TextField
-        label={confirmIdentityDocumentLabel}
-        required
-        inputMode="numeric"
-        value={confirmIdentityDocument}
-        error={errors.confirmIdentityDocument}
-        maxLength={12}
-        placeholder="Escríbelo de nuevo"
-        hint="Por seguridad, escríbelo manualmente; no se permite pegar."
-        preventPaste
-        onChange={(value) =>
-          onConfirmIdentityDocumentChange(keepDigits(value))
-        }
-        onBlur={onConfirmIdentityDocumentBlur}
-      />
+      {showConfirmIdentityDocument && (
+        <TextField
+          label={confirmIdentityDocumentLabel}
+          required
+          inputMode="numeric"
+          value={confirmIdentityDocument}
+          error={errors.confirmIdentityDocument}
+          maxLength={12}
+          placeholder="Escríbelo de nuevo"
+          hint="Por seguridad, escríbelo manualmente; no se permite pegar."
+          preventPaste
+          onChange={(value) =>
+            onConfirmIdentityDocumentChange(keepDigits(value))
+          }
+          onBlur={onConfirmIdentityDocumentBlur}
+        />
+      )}
     </>
   );
 }

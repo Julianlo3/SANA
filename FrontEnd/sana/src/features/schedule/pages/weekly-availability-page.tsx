@@ -31,6 +31,7 @@ import "react-big-calendar/lib/css/react-big-calendar.css";
 import PolicyMarkdown from "@/components/legal/policy-markdown";
 import "../styles/calendar-overrides.css";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import Button from "@/components/ui/button";
 import { useMyAppointments } from "@/features/my-appointments/hooks/use-my-appointments";
 import AppointmentDetailsDialog from "../components/appointment-details-dialog";
@@ -421,7 +422,9 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
   const selectedDayIsPast = selectedDayKey < todayKey;
 
   if (terms.isLoading) {
-    return <p className="text-sm text-text-subtle">Cargando…</p>;
+    return (
+      <LoadingStatus label="Cargando agenda…" placement="page" />
+    );
   }
 
   if (terms.loadError) {
@@ -579,9 +582,11 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
 
       <div className="mt-6 rounded-2xl border border-border bg-surface p-3 sm:p-5">
         {schedule.isLoading || appointments.isLoading ? (
-          <p className="py-16 text-center text-sm text-text-subtle">
-            Cargando calendario…
-          </p>
+          <LoadingStatus
+            className="h-[520px] sm:h-[620px]"
+            label="Cargando calendario…"
+            placement="section"
+          />
         ) : (
           <div className="h-[520px] sm:h-[620px]">
             <CalendarWithBackgroundStyles

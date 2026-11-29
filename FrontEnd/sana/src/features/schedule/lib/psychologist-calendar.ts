@@ -5,6 +5,7 @@ import type {
   PsychologistCalendar,
   TimeRange,
 } from "../types/psychologist-calendar-types";
+import { recurringBlocksToEvents } from "./schedule-calendar";
 
 /** Minimum free interval required for a one-hour appointment. */
 const APPOINTMENT_MINUTES = 60;
@@ -79,12 +80,37 @@ function subtract(blocks: TimeRange[], busy: TimeRange[]): TimeRange[] {
 }
 
 /**
+ * Merges overlapping time ranges.
+ * @param blocks Time ranges to merge.
+ * @returns Merged time ranges.
+ */
+function merge(blocks: TimeRange[]): TimeRange[] {
+  const sorted = [...blocks].sort((a, b) => a.start - b.start);
+  const merged: TimeRange[] = [];
+
+  for (const block of sorted) {
+    const previous = merged[merged.length - 1];
+    if (!previous || block.start > previous.end) {
+      merged.push({ ...block });
+    } else {
+      previous.end = Math.max(previous.end, block.end);
+    }
+  }
+
+  return merged;
+}
+
+/**
  * Groups backend calendar intervals by day and calculates free periods.
  * @param calendar calendar input.
+ * @param rangeStart Inclusive start of the displayed range.
+ * @param rangeEnd Inclusive end of the displayed range.
  * @returns Result of the operation.
  */
 export function summarizeDays(
   calendar: PsychologistCalendar,
+  rangeStart: Date,
+  rangeEnd: Date,
 ): Map<string, DaySummary> {
   const days = new Map<string, DaySummary>();
 
@@ -110,6 +136,17 @@ export function summarizeDays(
     });
   }
 
+  for (const event of recurringBlocksToEvents(
+    calendar.recurring,
+    rangeStart,
+    rangeEnd,
+  )) {
+    getDay(dateKey(event.start)).blocks.push({
+      start: event.start.getHours() * 60 + event.start.getMinutes(),
+      end: event.end.getHours() * 60 + event.end.getMinutes(),
+    });
+  }
+
   for (const item of calendar.occupancy) {
     getDay(item.date).appointments.push({
       start: toMinutes(item.startTime),
@@ -119,7 +156,7 @@ export function summarizeDays(
   }
 
   for (const day of days.values()) {
-    day.blocks.sort((a, b) => a.start - b.start);
+    day.blocks = merge(day.blocks);
     day.appointments.sort((a, b) => a.start - b.start);
     day.free = subtract(day.blocks, day.appointments);
   }

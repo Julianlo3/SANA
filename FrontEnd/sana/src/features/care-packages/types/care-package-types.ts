@@ -56,6 +56,8 @@ export type CarePackage = {
   patientName: string;
   /** Number of the patient or dependent. */
   patientId?: number;
+  /** Registered dependent identifier, when the patient is a dependent. */
+  patientDependentId?: number | null;
   /** Number of completed package sessions. */
   completedSessions: number;
   /** Number of assigned or confirmed package sessions. */

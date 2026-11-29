@@ -1,8 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { Archive, Pencil, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
@@ -150,7 +151,11 @@ export default function NewsManagementPage() {
         {!editor && actionError && <InlineMessage tone="error">{actionError}</InlineMessage>}
 
         {isLoading ? (
-          <p className="py-12 text-center text-sm text-text-subtle">Cargando noticias…</p>
+          <LoadingStatus
+            className="py-12"
+            label="Cargando noticias…"
+            placement="section"
+          />
         ) : loadError ? (
           <InlineMessage tone="error">{loadError}</InlineMessage>
         ) : counts.all > 0 && news.length === 0 ? (

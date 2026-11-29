@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 import { Montserrat } from "next/font/google";
 import { Auth0Provider } from "@auth0/nextjs-auth0/client";
 import { auth0 } from "@/lib/auth0";
+import GlobalLoadingIndicator from "@/components/feedback/global-loading-indicator";
+import LoadingScreen from "@/components/feedback/loading-screen";
 import "@/styles/globals.css";
 
 /*
@@ -31,7 +34,7 @@ export const metadata: Metadata = {
  * @param props Component properties.
  * @returns Rendered component.
  */
-export default async function RootLayout({
+async function AuthenticatedApplication({
   children,
 }: {
   readonly children: ReactNode;
@@ -39,9 +42,24 @@ export default async function RootLayout({
   const session = await auth0.getSession();
 
   return (
+    <Auth0Provider user={session?.user}>
+      <GlobalLoadingIndicator />
+      {children}
+    </Auth0Provider>
+  );
+}
+
+export default function RootLayout({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
+  return (
     <html lang="es" className={`${montserrat.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-text">
-        <Auth0Provider user={session?.user}>{children}</Auth0Provider>
+        <Suspense fallback={<LoadingScreen label="Cargando aplicación..." />}>
+          <AuthenticatedApplication>{children}</AuthenticatedApplication>
+        </Suspense>
       </body>
     </html>
   );

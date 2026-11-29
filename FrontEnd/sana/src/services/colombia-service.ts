@@ -1,3 +1,5 @@
+import { withLoadingActivity } from "@/services/api/loading-activity";
+
 /**
  * This service is used to get the departments and municipalities of Colombia
  */
@@ -46,7 +48,9 @@ const citiesPromiseCache = new Map<number, Promise<ColombiaCity[]>>();
  * @returns A promise resolving to the operation result.
  */
 export async function getColombiaDepartments(): Promise<ColombiaDepartment[]> {
-  departmentsPromise ??= fetch(`${BASE_URL}/Department`)
+  departmentsPromise ??= withLoadingActivity(() =>
+    fetch(`${BASE_URL}/Department`),
+  )
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(
@@ -74,7 +78,9 @@ export async function getColombiaCities(
   departmentId: number,
 ): Promise<ColombiaCity[]> {
   if (!citiesPromiseCache.has(departmentId)) {
-    const promise = fetch(`${BASE_URL}/Department/${departmentId}/cities`)
+    const promise = withLoadingActivity(() =>
+      fetch(`${BASE_URL}/Department/${departmentId}/cities`),
+    )
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(

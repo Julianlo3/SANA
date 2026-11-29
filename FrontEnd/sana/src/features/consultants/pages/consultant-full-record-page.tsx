@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, FileText } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import {
   APPOINTMENT_STATE_LABELS,
   formatDateTime,
@@ -56,7 +57,11 @@ export default function ConsultantFullRecordPage({ consultantId }: Props) {
       </Link>
 
       {isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">Cargando ficha…</p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando ficha…"
+          placement="section"
+        />
       )}
 
       {loadError && (

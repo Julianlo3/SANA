@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { photoCropStyle } from "@/features/content/photo-crop";
 import {
   loadTeamPhotoIndex,

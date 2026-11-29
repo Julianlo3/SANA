@@ -7,7 +7,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useModalDialog } from "@/features/content/hooks/use-modal-dialog";
 import type { PublicGalleryImage } from "@/features/content/types/content-types";

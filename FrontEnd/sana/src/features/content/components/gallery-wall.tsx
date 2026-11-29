@@ -9,7 +9,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import {
   buildWallRows,
   wallRatio,

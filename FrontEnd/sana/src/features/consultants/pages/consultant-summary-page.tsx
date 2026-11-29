@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { formatRelativeDate } from "@/lib/format/date-time";
 import ConsultantHeader from "../components/consultant-header";
 import { useConsultantRecord } from "../hooks/use-consultant-record";
@@ -42,7 +43,11 @@ export default function ConsultantSummaryPage({ consultantId }: Props) {
       </Link>
 
       {isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">Cargando ficha…</p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando ficha…"
+          placement="section"
+        />
       )}
 
       {loadError && (

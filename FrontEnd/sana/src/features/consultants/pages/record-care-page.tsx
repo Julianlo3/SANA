@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, CheckCircle2, GitBranch } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import Button from "@/components/ui/button";
 import ReferAppointmentModal from "@/features/appointments/components/refer-appointment-modal";
 import { formatDateTime } from "@/features/appointments/lib/appointment-format";
@@ -82,7 +83,11 @@ export default function RecordCarePage() {
       </p>
 
       {care.isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">Cargando tus citas…</p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando tus citas…"
+          placement="section"
+        />
       )}
 
       {care.loadError && (

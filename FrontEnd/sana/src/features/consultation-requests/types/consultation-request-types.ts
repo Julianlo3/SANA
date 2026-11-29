@@ -22,7 +22,13 @@ export type AppointmentMode = "presencial" | "virtual";
 /**
  * Relationship identifiers accepted for a dependent request.
  */
-export type GuardianRelationshipId = 1 | 2 | 3 | 4;
+export type GuardianRelationshipId = number;
+
+/** Relationship option returned by the public catalog. */
+export type GuardianRelationship = {
+  relId: GuardianRelationshipId;
+  relDescription: string;
+};
 
 /**
  * Anonymized available appointment slot returned by the public API.
