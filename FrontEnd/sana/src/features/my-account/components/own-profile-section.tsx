@@ -2,6 +2,7 @@
 
 import { Lock, UserRound } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
 import UserAvatar from "@/components/ui/user-avatar";
@@ -65,9 +66,11 @@ export default function OwnProfileSection() {
       </header>
 
       {profile.isLoading && (
-        <p className="mt-6 text-sm text-text-subtle">
-          Cargando tu información…
-        </p>
+        <LoadingStatus
+          className="mt-6"
+          label="Cargando tu información…"
+          placement="section"
+        />
       )}
 
       {profile.loadError && (

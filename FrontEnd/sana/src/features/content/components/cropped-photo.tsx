@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { photoCropStyle } from "../photo-crop";
 import type { PhotoCrop } from "../types/content-types";
 

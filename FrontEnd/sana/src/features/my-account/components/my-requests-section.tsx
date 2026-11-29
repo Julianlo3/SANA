@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   HeartHandshake,
-  UsersRound,
   UserPlus,
 } from "lucide-react";
 import Button from "@/components/ui/button";
@@ -15,7 +14,6 @@ import { listMyCarePackages } from "@/features/care-packages/services/care-packa
 import type { CarePackage } from "@/features/care-packages/types/care-package-types";
 import { ApiError } from "@/types/api-types";
 import CancelRequestDialog from "../components/cancel-request-dialog";
-import NewDependentRequestDialog from "../components/new-dependent-request-dialog";
 import NewRequestDialog from "../components/new-request-dialog";
 import RequestCard from "../components/request-card";
 import { useMyRequests } from "../hooks/use-my-requests";
@@ -55,7 +53,14 @@ const SELF_PATIENT_FILTER = "self";
 type PatientFilter =
   | typeof ALL_PATIENTS_FILTER
   | typeof SELF_PATIENT_FILTER
-  | `dependent:${string}`;
+  | `dependent:${number}`;
+
+function scrollToDependents() {
+  document.getElementById("mis-dependientes")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start",
+  });
+}
 
 /**
  * Checks whether a select value identifies a supported patient filter.
@@ -66,7 +71,7 @@ function isPatientFilter(value: string): value is PatientFilter {
   return (
     value === ALL_PATIENTS_FILTER ||
     value === SELF_PATIENT_FILTER ||
-    value.startsWith("dependent:")
+    /^dependent:\d+$/.test(value)
   );
 }
 
@@ -151,8 +156,6 @@ export default function MyRequestsSection() {
     null,
   );
   const [isNewRequestOpen, setIsNewRequestOpen] = useState(false);
-  const [isNewDependentRequestOpen, setIsNewDependentRequestOpen] =
-    useState(false);
   const [patientFilter, setPatientFilter] =
     useState<PatientFilter>(ALL_PATIENTS_FILTER);
   const [appointmentPage, setAppointmentPage] = useState(0);
@@ -214,12 +217,6 @@ export default function MyRequestsSection() {
     arePackagesLoading ||
     packagesLoadError !== null ||
     selfNeedsPackageFlow;
-  let dependentRequestDescriptionId: string | undefined;
-  if (arePackagesLoading) {
-    dependentRequestDescriptionId = "self-request-package-loading";
-  } else if (packagesLoadError) {
-    dependentRequestDescriptionId = "self-request-package-error";
-  }
   let selfRequestDescriptionId: string | undefined;
   if (selfHasActivePackage) {
     selfRequestDescriptionId = "self-request-package-notice";
@@ -233,13 +230,19 @@ export default function MyRequestsSection() {
   const activeCount = requests.requests.filter((r) =>
     ACTIVE_STATES.has(r.appState),
   ).length;
-  const dependentNames = [
-    ...new Set(
+  const dependentOptions = [
+    ...new Map(
       requests.requests
-        .filter((request) => request.patientType === "dependent")
-        .map((request) => request.patientName),
+        .filter(
+          (
+            request,
+          ): request is MyRequest & { patientDependentId: number } =>
+            request.patientType === "dependent" &&
+            request.patientDependentId != null,
+        )
+        .map((request) => [request.patientDependentId, request.patientName]),
     ),
-  ].sort((left, right) => left.localeCompare(right, "es"));
+  ].sort((left, right) => left[1].localeCompare(right[1], "es"));
   const filteredRequests = requests.requests
     .filter((request) => {
       if (patientFilter === SELF_PATIENT_FILTER) {
@@ -248,7 +251,8 @@ export default function MyRequestsSection() {
       if (patientFilter.startsWith("dependent:")) {
         return (
           request.patientType === "dependent" &&
-          request.patientName === patientFilter.slice("dependent:".length)
+          request.patientDependentId ===
+            Number(patientFilter.slice("dependent:".length))
         );
       }
       return true;
@@ -293,7 +297,6 @@ export default function MyRequestsSection() {
     notice = "Tu solicitud fue enviada. Una asistente te contactará para confirmar la cita.",
   ) {
     setIsNewRequestOpen(false);
-    setIsNewDependentRequestOpen(false);
     requests.reload(notice);
   }
 
@@ -344,16 +347,10 @@ export default function MyRequestsSection() {
             </Button>
             <Button
               variant="brand-outline"
-              onClick={() => setIsNewDependentRequestOpen(true)}
-              disabled={
-                !profile.profile ||
-                arePackagesLoading ||
-                packagesLoadError !== null
-              }
-              aria-describedby={dependentRequestDescriptionId}
+              onClick={scrollToDependents}
             >
               <span className="inline-flex items-center gap-2">
-                <UsersRound size={16} aria-hidden />
+                <UserPlus size={16} aria-hidden />
                 Solicitar valoración para un dependiente
               </span>
             </Button>
@@ -463,8 +460,11 @@ export default function MyRequestsSection() {
                       Todos los pacientes
                     </option>
                     <option value={SELF_PATIENT_FILTER}>Para mí</option>
-                    {dependentNames.map((name) => (
-                      <option key={name} value={`dependent:${name}`}>
+                    {dependentOptions.map(([dependentId, name]) => (
+                      <option
+                        key={dependentId}
+                        value={`dependent:${dependentId}`}
+                      >
                         {name}
                       </option>
                     ))}
@@ -561,18 +561,6 @@ export default function MyRequestsSection() {
           profile={profile.profile}
           onCreated={handleCreated}
           onClose={() => setIsNewRequestOpen(false)}
-        />
-      )}
-      {isNewDependentRequestOpen && profile.profile && (
-        <NewDependentRequestDialog
-          profile={profile.profile}
-          carePackages={packages}
-          onCreated={() =>
-            handleCreated(
-              "La cita de valoración del dependiente quedó reservada en el horario seleccionado.",
-            )
-          }
-          onClose={() => setIsNewDependentRequestOpen(false)}
         />
       )}
     </>

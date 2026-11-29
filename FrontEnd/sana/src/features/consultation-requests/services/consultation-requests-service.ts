@@ -5,6 +5,7 @@ import type {
   ConsultantAvailabilitySlot,
   ConsultationRequestPayload,
   ConsultationRequestReceipt,
+  GuardianRelationship,
 } from "../types/consultation-request-types";
 
 /**
@@ -18,6 +19,20 @@ export async function submitConsultationRequest(
   return httpClient.post<ConsultationRequestReceipt>(
     ENDPOINTS.consultationRequests,
     payload,
+  );
+}
+
+/**
+ * Retrieves the relationship catalog used by dependent request forms.
+ * @param signal Optional request cancellation signal.
+ * @returns The available relationship options.
+ */
+export async function listGuardianRelationships(
+  signal?: AbortSignal,
+): Promise<GuardianRelationship[]> {
+  return httpClient.get<GuardianRelationship[]>(
+    ENDPOINTS.appointmentRelationships,
+    signal,
   );
 }
 

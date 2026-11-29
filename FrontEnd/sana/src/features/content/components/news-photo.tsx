@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 
 /**
  * Shows the whole news picture without cropping it. The empty space around it
@@ -29,6 +29,7 @@ export default function NewsPhoto({
         sizes={sizes}
         priority={priority}
         className="scale-125 object-cover opacity-80 blur-xl"
+        showLoading={false}
       />
       <Image
         src={src}

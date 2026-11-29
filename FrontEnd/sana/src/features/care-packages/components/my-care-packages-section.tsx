@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Clock3, PackageCheck } from "lucide-react";
 import { formatDateTime } from "@/features/appointments/lib/appointment-format";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { ApiError } from "@/types/api-types";
 import { listMyRequests } from "@/features/my-account/services/my-account-service";
 import { MY_REQUESTS_UPDATED_EVENT } from "@/features/my-account/lib/my-requests-events";
@@ -11,8 +12,13 @@ import type { MyRequest } from "@/features/my-account/types/my-account-types";
 import CarePackageBooking from "./care-package-booking";
 import { listMyCarePackages } from "../services/care-packages-service";
 import { getFollowUpValuationRestriction } from "../lib/follow-up-valuation-eligibility";
+import {
+  OPEN_DEPENDENT_CARE_PACKAGE_EVENT,
+  type DependentCarePackageNavigation,
+} from "../lib/dependent-package-navigation";
 import type { CarePackage } from "../types/care-package-types";
 
+/** Mapping of care package states to their corresponding labels */
 const PACKAGE_STATE_LABELS: Record<CarePackage["state"], string> = {
   sugerido: "Pendiente de aprobación",
   activo: "Activo",
@@ -21,6 +27,7 @@ const PACKAGE_STATE_LABELS: Record<CarePackage["state"], string> = {
   cancelado: "Cancelado",
 };
 
+/** Mapping of care package states to their corresponding badge classes */
 const PACKAGE_STATE_BADGE_CLASSES: Record<CarePackage["state"], string> = {
   sugerido: "bg-highlight text-navy",
   activo: "bg-success-soft text-primary-dark",
@@ -34,6 +41,7 @@ const PACKAGE_STATE_BADGE_CLASSES: Record<CarePackage["state"], string> = {
  * @returns The signed-in consultant's active package section.
  */
 export default function MyCarePackagesSection() {
+  const packageCardRefs = useRef(new Map<number, HTMLElement>());
   const [packages, setPackages] = useState<CarePackage[]>([]);
   const [requests, setRequests] = useState<MyRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,6 +49,39 @@ export default function MyCarePackagesSection() {
   const [reloadKey, setReloadKey] = useState(0);
   const [bookingPackageId, setBookingPackageId] = useState<number | null>(null);
   const [bookingNotice, setBookingNotice] = useState<string | null>(null);
+  const [navigationTarget, setNavigationTarget] =
+    useState<DependentCarePackageNavigation | null>(null);
+  const [navigationRequestId, setNavigationRequestId] = useState(0);
+  const [isOtherPackagesOpen, setIsOtherPackagesOpen] = useState(false);
+
+  const navigationPackage = useMemo(() => {
+    if (!navigationTarget) return null;
+
+    const normalizeName = (name: string) =>
+      name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLocaleLowerCase("es");
+    const targetState =
+      navigationTarget.bookingMode === "active" ? "activo" : "finalizado";
+    const matchingPackages = packages
+      .filter(
+        (carePackage) =>
+          carePackage.patientType === "dependent" &&
+          carePackage.state === targetState &&
+          (carePackage.patientDependentId != null
+            ? carePackage.patientDependentId === navigationTarget.dependentId
+            : normalizeName(carePackage.patientName) ===
+              normalizeName(navigationTarget.dependentName)),
+      )
+      .sort(
+        (left, right) =>
+          Date.parse(right.createdAt) - Date.parse(left.createdAt),
+      );
+
+    return matchingPackages[0] ?? null;
+  }, [navigationTarget, packages]);
 
   /**
    * Reloads packages and appointments after a successful booking.
@@ -79,6 +120,46 @@ export default function MyCarePackagesSection() {
     return () => controller.abort();
   }, [reloadKey]);
 
+  useEffect(() => {
+    function handleOpenDependentPackage(event: Event) {
+      if (!(event instanceof CustomEvent)) return;
+      const detail = event.detail as DependentCarePackageNavigation | null;
+      if (
+        !detail ||
+        !Number.isInteger(detail.dependentId) ||
+        typeof detail.dependentName !== "string" ||
+        (detail.bookingMode !== "active" &&
+          detail.bookingMode !== "follow-up")
+      ) {
+        return;
+      }
+
+      setBookingNotice(null);
+      setBookingPackageId(null);
+      setNavigationTarget(detail);
+      setNavigationRequestId((requestId) => requestId + 1);
+      setIsOtherPackagesOpen(detail.bookingMode === "follow-up");
+    }
+
+    window.addEventListener(
+      OPEN_DEPENDENT_CARE_PACKAGE_EVENT,
+      handleOpenDependentPackage,
+    );
+    return () =>
+      window.removeEventListener(
+        OPEN_DEPENDENT_CARE_PACKAGE_EVENT,
+        handleOpenDependentPackage,
+      );
+  }, []);
+
+  useEffect(() => {
+    if (!navigationPackage) return;
+    const packageCard = packageCardRefs.current.get(navigationPackage.id);
+    if (typeof packageCard?.scrollIntoView === "function") {
+      packageCard.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [navigationPackage, navigationRequestId]);
+
   const activePackages = packages.filter(
     (carePackage) => carePackage.state === "activo",
   );
@@ -107,7 +188,15 @@ export default function MyCarePackagesSection() {
     );
     const canBookFollowUp =
       carePackage.state === "finalizado" && followUpRestriction === null;
-    const isBookingOpen = bookingPackageId === carePackage.id;
+    const isTargetPackage = navigationPackage?.id === carePackage.id;
+    const isFollowUpNavigation =
+      navigationTarget?.bookingMode === "follow-up";
+    const canOpenTargetPackage = isFollowUpNavigation
+      ? canBookFollowUp
+      : canBook && occupiedCount < carePackage.sessionLimit;
+    const isBookingOpen = navigationPackage
+      ? isTargetPackage && canOpenTargetPackage
+      : bookingPackageId === carePackage.id;
     let bookingButtonLabel = "Solicitar una cita";
     if (canBookFollowUp) {
       bookingButtonLabel = "Solicitar nueva valoración";
@@ -122,6 +211,10 @@ export default function MyCarePackagesSection() {
     return (
       <article
         key={carePackage.id}
+        ref={(element) => {
+          if (element) packageCardRefs.current.set(carePackage.id, element);
+          else packageCardRefs.current.delete(carePackage.id);
+        }}
         className="rounded-2xl border border-border bg-surface p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -211,9 +304,12 @@ export default function MyCarePackagesSection() {
               type="button"
               aria-expanded={isBookingOpen}
               onClick={() =>
-                setBookingPackageId((current) =>
-                  current === carePackage.id ? null : carePackage.id,
-                )
+                {
+                  setNavigationTarget(null);
+                  setBookingPackageId((current) =>
+                    current === carePackage.id ? null : carePackage.id,
+                  );
+                }
               }
               className="mt-5 rounded-xl border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary-soft"
             >
@@ -225,6 +321,7 @@ export default function MyCarePackagesSection() {
                 followUpValuation={canBookFollowUp}
                 onBooked={() => {
                   setBookingPackageId(null);
+                  setNavigationTarget(null);
                   window.dispatchEvent(new Event(MY_REQUESTS_UPDATED_EVENT));
                   setBookingNotice(bookingNoticeText);
                   reload();
@@ -272,9 +369,29 @@ export default function MyCarePackagesSection() {
           <InlineMessage tone="success">{bookingNotice}</InlineMessage>
         </div>
       )}
+      {navigationTarget &&
+        !isLoading &&
+        !loadError &&
+        !navigationPackage && (
+          <div className="mt-5">
+            <InlineMessage tone="error">
+              No encontramos un paquete{" "}
+              {navigationTarget.bookingMode === "active"
+                ? "activo"
+                : "finalizado"}{" "}
+              para{" "}
+              {navigationTarget.dependentName}. Actualiza tus paquetes e
+              inténtalo de nuevo.
+            </InlineMessage>
+          </div>
+        )}
 
       {isLoading && (
-        <p className="mt-5 text-sm text-text-subtle">Cargando tus paquetes…</p>
+        <LoadingStatus
+          className="mt-5"
+          label="Cargando tus paquetes…"
+          placement="section"
+        />
       )}
 
       {!isLoading && !loadError && (
@@ -304,7 +421,16 @@ export default function MyCarePackagesSection() {
             </section>
 
             {otherPackages.length > 0 && (
-              <details className="rounded-2xl border border-border bg-surface-muted/40">
+              <details
+                open={
+                  isOtherPackagesOpen ||
+                  navigationTarget?.bookingMode === "follow-up"
+                }
+                onToggle={(event) =>
+                  setIsOtherPackagesOpen(event.currentTarget.open)
+                }
+                className="rounded-2xl border border-border bg-surface-muted/40"
+              >
                 <summary className="cursor-pointer rounded-2xl px-5 py-4 font-semibold text-primary-dark transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary marker:text-primary">
                   Otros paquetes ({otherPackages.length})
                 </summary>

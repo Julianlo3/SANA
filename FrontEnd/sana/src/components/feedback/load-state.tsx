@@ -1,4 +1,5 @@
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 
 /**
  * Defines the props type.
@@ -23,7 +24,7 @@ export default function LoadState({ isLoading, error, loadingText }: Props) {
   }
 
   if (isLoading) {
-    return <p className="mt-8 text-sm text-text-subtle">{loadingText}</p>;
+    return <LoadingStatus className="mt-8" label={loadingText} />;
   }
 
   return null;

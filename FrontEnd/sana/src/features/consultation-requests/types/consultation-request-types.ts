@@ -19,10 +19,11 @@ export type PatientType = "self" | "dependent";
  */
 export type AppointmentMode = "presencial" | "virtual";
 
-/**
- * Relationship identifiers accepted for a dependent request.
- */
-export type GuardianRelationshipId = 1 | 2 | 3 | 4;
+/** Relationship option returned by the public catalog. */
+export type GuardianRelationship = {
+  relId: number;
+  relDescription: string;
+};
 
 /**
  * Anonymized available appointment slot returned by the public API.
@@ -93,7 +94,7 @@ export type GuardianRequestPayload = {
   dependentGender: Gender;
   /** Dependent contact number, defaulting to the guardian's number. */
   dependentContactNumber: string;
-  relationshipId: GuardianRelationshipId;
+  relationshipId: number;
   dependentTermsAccepted: boolean;
   appType: AppointmentMode;
   appReason: string;

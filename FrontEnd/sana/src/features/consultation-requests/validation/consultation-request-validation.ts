@@ -159,6 +159,26 @@ export function validateMinorIdentityDocument(
 }
 
 /**
+ * Ensures the dependent and requester use different identity documents.
+ * @param dependentDocument Dependent document number.
+ * @param requesterDocument Requester document number.
+ * @returns A validation message, or undefined when they differ.
+ */
+export function validateDistinctIdentityDocuments(
+  dependentDocument: string,
+  requesterDocument: string,
+): string | undefined {
+  if (
+    dependentDocument.trim() &&
+    requesterDocument.trim() &&
+    dependentDocument.trim() === requesterDocument.trim()
+  ) {
+    return "El documento del menor debe ser distinto al del acudiente.";
+  }
+  return undefined;
+}
+
+/**
  * Validates confirm minor identity document.
  * @param document document input.
  * @param confirmDocument confirm document input.
@@ -425,9 +445,12 @@ export function validateGuardianRequest(values: RequestFormValues): RequestFormE
     minorFullName: validateFullName(values.minorFullName),
     minorBirthDate: validateMinorBirthDate(values.minorBirthDate),
     minorGender: validateGender(values.minorGender),
-    minorIdentityDocument: validateMinorIdentityDocument(
-      values.minorIdentityDocument,
-    ),
+    minorIdentityDocument:
+      validateMinorIdentityDocument(values.minorIdentityDocument) ??
+      validateDistinctIdentityDocuments(
+        values.minorIdentityDocument,
+        values.identityDocument,
+      ),
     confirmMinorIdentityDocument: validateConfirmMinorIdentityDocument(
       values.minorIdentityDocument,
       values.confirmMinorIdentityDocument,

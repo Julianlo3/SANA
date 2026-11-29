@@ -1,5 +1,6 @@
 import { ENDPOINTS } from "@/services/api/endpoints";
 import { httpClient } from "@/services/api/http-client";
+import { withLoadingActivity } from "@/services/api/loading-activity";
 import { ApiError } from "@/types/api-types";
 import {
   IMAGE_ALLOWED_TYPES,
@@ -40,10 +41,12 @@ export async function uploadImage(file: File, folder: ImageFolder): Promise<stri
   form.append("folder", signature.folder);
   form.append("allowed_formats", signature.allowedFormats);
 
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`,
-    { method: "POST", body: form },
-  ).catch(() => null);
+  const response = await withLoadingActivity(() =>
+    fetch(
+      `https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`,
+      { method: "POST", body: form },
+    ).catch(() => null),
+  );
 
   if (!response?.ok) {
     throw new ApiError(

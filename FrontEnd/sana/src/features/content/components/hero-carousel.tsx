@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 /**

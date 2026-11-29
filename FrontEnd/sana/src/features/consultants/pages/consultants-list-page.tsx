@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, Clock3, Mail, Phone, Search, User, UserPlus } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { formatRelativeDate } from "@/lib/format/date-time";
 import { ApiError } from "@/types/api-types";
 import {
@@ -129,7 +130,11 @@ export default function ConsultantsListPage({
       </div>
 
       {isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">Cargando…</p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando consultantes…"
+          placement="page"
+        />
       )}
 
       {loadError && (

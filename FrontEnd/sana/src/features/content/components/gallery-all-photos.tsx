@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { X } from "lucide-react";
 import { useModalDialog } from "@/features/content/hooks/use-modal-dialog";
 import type { PublicGalleryImage } from "@/features/content/types/content-types";

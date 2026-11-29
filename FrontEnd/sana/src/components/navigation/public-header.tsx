@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import Link from "next/link";
 import { LogOut, Menu, X } from "lucide-react";
 import { useUser } from "@auth0/nextjs-auth0/client";

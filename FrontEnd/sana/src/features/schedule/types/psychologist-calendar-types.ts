@@ -1,9 +1,9 @@
-import type { ScheduleBlock } from "./schedule-types";
+import type {
+  RecurringScheduleRule,
+  ScheduleBlock,
+} from "./schedule-types";
 
-/**
- * Respuesta de GET /schedule/psychologists/:psychologistId/calendar.
- * Only assistants with the secretary role can access this calendar.
- */
+/** Response from GET /schedule/psychologists/:psychologistId/calendar. */
 
 /** Time interval occupied by an assigned appointment or a manual block. */
 export type ScheduleOccupancy = {
@@ -24,6 +24,8 @@ export type PsychologistCalendar = {
   availability: ScheduleBlock[];
   /** Appointments and occupancy intervals within those blocks. */
   occupancy: ScheduleOccupancy[];
+  /** Recurring availability rules for the psychologist. */
+  recurring: RecurringScheduleRule[];
 };
 
 /** Day interval represented as minutes from midnight. */

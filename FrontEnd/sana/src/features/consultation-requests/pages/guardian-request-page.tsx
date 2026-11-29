@@ -6,6 +6,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import PublicHeader from "@/components/navigation/public-header";
 import PublicFooter from "@/components/navigation/public-footer";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
 import { REQUEST_CONTENT } from "@/content/consultation-request";
@@ -36,28 +37,15 @@ import {
   validateMinorBirthDate,
   validateMinorIdentityDocument,
   validateConfirmMinorIdentityDocument,
+  validateDistinctIdentityDocuments,
   type RequestFormValues,
 } from "../validation/consultation-request-validation";
-import type {
-  CardType,
-  Gender,
-  GuardianRelationshipId,
-} from "../types/consultation-request-types";
+import type { CardType, Gender } from "../types/consultation-request-types";
 
 /**
  * Content configuration for the guardian request form.
  */
 const { guardianForm } = REQUEST_CONTENT;
-
-/**
- * Guardian relationship options displayed by the request form.
- */
-const RELATIONSHIP_OPTIONS: { value: GuardianRelationshipId; label: string }[] = [
-  { value: 1, label: "Madre" },
-  { value: 2, label: "Padre" },
-  { value: 3, label: "Tío/a" },
-  { value: 4, label: "Abuelo/a" },
-];
 
 /**
  * Document types available in the guardian request form.
@@ -131,7 +119,11 @@ function getStep1Failed(values: RequestFormValues): string[] {
     ],
     [
       "Documento del menor",
-      validateMinorIdentityDocument(values.minorIdentityDocument),
+      validateMinorIdentityDocument(values.minorIdentityDocument) ??
+        validateDistinctIdentityDocuments(
+          values.minorIdentityDocument,
+          values.identityDocument,
+        ),
     ],
     [
       "Confirmación del documento del menor",
@@ -160,6 +152,10 @@ export default function GuardianRequestPage() {
     errorSummary,
     isSaving,
     submitError,
+    relationships,
+    isRelationshipsLoading,
+    relationshipsError,
+    reloadRelationships,
     setValue,
     setFieldTouched,
     setRelationship,
@@ -185,6 +181,8 @@ export default function GuardianRequestPage() {
   function goToStep2() {
     STEP1_FIELDS.forEach((field) => setFieldTouched(field));
     setStep1Attempted(true);
+
+    if (relationships.length === 0) return;
 
     if (getStep1Failed(values).length === 0) {
       setStep(2);
@@ -421,19 +419,44 @@ export default function GuardianRequestPage() {
                   <ValidatedSelectField
                     label={guardianForm.fields.relationship}
                     value={values.relationship}
-                    options={RELATIONSHIP_OPTIONS}
+                    options={relationships}
                     emptyLabel="Selecciona una opción"
                     error={errors.relationship}
                     onChange={(relationship) =>
                       setRelationship(
                         relationship
-                          ? (Number(relationship) as GuardianRelationshipId)
+                          ? Number(relationship)
                           : "",
                       )
                     }
                     onBlur={() => setFieldTouched("relationship")}
                   />
                 </div>
+                {isRelationshipsLoading && (
+                  <LoadingStatus
+                    label="Cargando parentescos…"
+                    placement="inline"
+                  />
+                )}
+                {relationshipsError && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <InlineMessage tone="error">{relationshipsError}</InlineMessage>
+                    <Button
+                      variant="secondary"
+                      onClick={reloadRelationships}
+                      disabled={isRelationshipsLoading}
+                    >
+                      Reintentar
+                    </Button>
+                  </div>
+                )}
+                {!isRelationshipsLoading &&
+                  !relationshipsError &&
+                  relationships.length === 0 && (
+                    <InlineMessage tone="error">
+                      No hay parentescos disponibles para continuar.
+                    </InlineMessage>
+                  )}
 
                 <ConfirmedField
                   label={guardianForm.fields.email}
@@ -592,7 +615,12 @@ export default function GuardianRequestPage() {
 
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             {step === 1 ? (
-              <Button onClick={goToStep2}>{guardianForm.nextStep}</Button>
+              <Button
+                onClick={goToStep2}
+                disabled={isRelationshipsLoading || relationships.length === 0}
+              >
+                {guardianForm.nextStep}
+              </Button>
             ) : (
               <>
                 <Button variant="secondary" onClick={() => setStep(1)}>

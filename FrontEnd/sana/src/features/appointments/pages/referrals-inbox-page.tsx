@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { GitBranch } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { ApiError } from "@/types/api-types";
 import AppointmentInboxCard from "../components/appointment-inbox-card";
 import {
@@ -151,9 +152,11 @@ export default function ReferralsInboxPage() {
       )}
 
       {isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">
-          Cargando valoraciones remitidas…
-        </p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando valoraciones remitidas…"
+          placement="section"
+        />
       )}
 
       {!isLoading && !loadError && (

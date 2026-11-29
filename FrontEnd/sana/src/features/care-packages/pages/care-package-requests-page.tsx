@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Button from "@/components/ui/button";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { ApiError } from "@/types/api-types";
 import {
   formatDate,
@@ -32,6 +33,7 @@ import type {
   PackagePriority,
 } from "../types/care-package-types";
 
+/** Type for filtering care packages */
 type PackageFilter = CarePackageState | "todas";
 
 /** Filters for categorizing care packages */
@@ -308,9 +310,11 @@ export default function CarePackageRequestsPage() {
       )}
 
       {isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">
-          Cargando paquetes de atención…
-        </p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando paquetes de atención…"
+          placement="section"
+        />
       )}
 
       {!isLoading && !loadError && visiblePackages.length === 0 && (

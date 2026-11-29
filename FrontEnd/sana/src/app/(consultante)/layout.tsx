@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import Link from "next/link";
 import { CalendarCheck, Home, LogOut, PackageCheck, UserRound } from "lucide-react";
 import { requireAnyRole } from "@/lib/auth-guard";

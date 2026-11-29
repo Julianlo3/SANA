@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import Image, { getImageProps } from "next/image";
+import { getImageProps } from "next/image";
+import Image from "@/components/ui/loading-image";
 import { Quote, X } from "lucide-react";
 import {
   FacebookIcon,

@@ -6,11 +6,19 @@ import {
   dateFnsLocalizer,
   type SlotInfo,
 } from "react-big-calendar";
-import { format, getDay, parse, startOfWeek } from "date-fns";
+import {
+  endOfMonth,
+  format,
+  getDay,
+  parse,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
 import { es } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "../styles/calendar-overrides.css";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { listPsychologistOptions } from "@/features/appointments/services/appointments-service";
 import type { PsychologistOption } from "@/features/appointments/types/appointment-types";
 import DayDetail from "../components/day-detail";
@@ -56,6 +64,7 @@ function eventStyle(event: CalendarEvent) {
 /**
  * Renders an assistant-facing monthly calendar for a selected psychologist.
  * Each day shows availability or appointment counts and opens its daily details.
+ * @returns The rendered component.
  */
 export default function PsychologistCalendarPage() {
   const [psychologists, setPsychologists] = useState<PsychologistOption[]>([]);
@@ -71,9 +80,13 @@ export default function PsychologistCalendarPage() {
   const days = useMemo(
     () =>
       calendar.calendar
-        ? summarizeDays(calendar.calendar)
+        ? summarizeDays(
+            calendar.calendar,
+            startOfMonth(calendarDate),
+            endOfMonth(calendarDate),
+          )
         : new Map<string, DaySummary>(),
-    [calendar.calendar],
+    [calendar.calendar, calendarDate],
   );
   const events = useMemo(() => summariesToEvents(days), [days]);
   const selectedKey = selectedDay ? dateKey(selectedDay) : null;
@@ -142,9 +155,11 @@ export default function PsychologistCalendarPage() {
         <>
           <div className="mt-6 rounded-2xl border border-border bg-surface p-4">
             {calendar.isLoading ? (
-              <p className="py-10 text-center text-sm text-text-subtle">
-                Cargando calendario…
-              </p>
+              <LoadingStatus
+                className="h-[460px]"
+                label="Cargando calendario…"
+                placement="section"
+              />
             ) : (
               <div className="h-[460px]">
                 <BigCalendar

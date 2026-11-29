@@ -7,6 +7,7 @@ import { useForm } from "@/hooks/use-form";
 import { ApiError } from "@/types/api-types";
 import { scrollToFirstError } from "../lib/scroll-to-first-error";
 import { submitConsultationRequest } from "../services/consultation-requests-service";
+import { useGuardianRelationships } from "./use-guardian-relationships";
 import { buildSlotDateTime } from "@/lib/date/slot-datetime";
 import type {
   AppointmentMode,
@@ -14,7 +15,6 @@ import type {
   ConsultantAvailabilitySlot,
   ConsultationRequestPayload,
   Gender,
-  GuardianRelationshipId,
   PatientType,
 } from "../types/consultation-request-types";
 import {
@@ -126,10 +126,26 @@ const BACKEND_FIELDS: Record<string, keyof RequestFormValues> = {
 const ERROR_CODE_FIELDS: Record<string, keyof RequestFormValues> = {
   REQUESTER_BIRTHDATE_REQUIRED: "birthDate",
   REQUESTER_MUST_BE_ADULT: "birthDate",
+  INVALID_DEPENDENT_BIRTHDATE: "minorBirthDate",
   DEPENDENT_MUST_BE_MINOR: "minorBirthDate",
+  DEPENDENT_SAME_DOCUMENT_AS_REQUESTER: "minorIdentityDocument",
+  DEPENDENT_BELONGS_TO_ANOTHER_REQUESTER: "minorIdentityDocument",
   DEPENDENT_RELATIONSHIP_REQUIRED: "relationship",
   INVALID_RELATIONSHIP: "relationship",
+  DEPENDENT_TERMS_NOT_ACCEPTED: "hasAcceptedMinorDataPolicy",
+  INVALID_APPOINTMENT_DATE: "appDate",
+  SCHEDULE_SLOT_TAKEN: "appDate",
   INVALID_VULNERABILITY: "vulnerablePopulation",
+};
+
+/** Mapping of error codes to user-facing messages */
+const ERROR_CODE_MESSAGES: Record<string, string> = {
+  DEPENDENT_SAME_DOCUMENT_AS_REQUESTER:
+    "El documento del menor debe ser distinto al del acudiente.",
+  DEPENDENT_BELONGS_TO_ANOTHER_REQUESTER:
+    "Este documento del menor ya está asociado a otra cuenta. Verifica los datos o inicia sesión con la cuenta responsable.",
+  SCHEDULE_SLOT_TAKEN:
+    "Ese horario acaba de ser reservado. Selecciona otro horario disponible.",
 };
 
 /**
@@ -185,7 +201,10 @@ function mapServerErrors(error: ApiError): RequestFormErrors {
   }
 
   const codeField = error.code ? ERROR_CODE_FIELDS[error.code] : undefined;
-  if (codeField) mapped[codeField] = error.message;
+  if (codeField) {
+    mapped[codeField] =
+      ERROR_CODE_MESSAGES[error.code ?? ""] ?? error.message;
+  }
 
   return mapped;
 }
@@ -211,6 +230,9 @@ function buildResidenceZone(
  */
 export function useConsultationRequestForm(patientType: PatientType) {
   const router = useRouter();
+  const relationshipCatalog = useGuardianRelationships(
+    patientType === "dependent",
+  );
 
   const form = useForm<RequestFormValues>({
     initialValues: EMPTY_FORM,
@@ -285,7 +307,7 @@ export function useConsultationRequestForm(patientType: PatientType) {
    * @returns Nothing.
    */
   const setRelationship = useCallback(
-    (relationship: GuardianRelationshipId | "") => {
+    (relationship: number | "") => {
       setValue("relationship", relationship);
     },
     [setValue],
@@ -431,7 +453,7 @@ export function useConsultationRequestForm(patientType: PatientType) {
           dependentBirthdate: submitted.minorBirthDate,
           dependentGender: submitted.minorGender as Gender,
           dependentContactNumber: submitted.phone.trim(),
-          relationshipId: submitted.relationship as GuardianRelationshipId,
+          relationshipId: submitted.relationship as number,
           dependentTermsAccepted: submitted.hasAcceptedMinorDataPolicy,
           appType: submitted.appType as AppointmentMode,
           appReason: submitted.consultationReason.trim(),
@@ -467,6 +489,17 @@ export function useConsultationRequestForm(patientType: PatientType) {
   const send = useCallback(async (): Promise<
     (keyof RequestFormValues)[]
   > => {
+    if (
+      patientType === "dependent" &&
+      relationshipCatalog.relationships.length === 0
+    ) {
+      setSubmitError(
+        relationshipCatalog.error ??
+          "No pudimos verificar los parentescos. Intenta de nuevo.",
+      );
+      return [];
+    }
+
     const submitted = submit();
 
     if (!submitted) {
@@ -516,7 +549,14 @@ export function useConsultationRequestForm(patientType: PatientType) {
     } finally {
       setIsSaving(false);
     }
-  }, [submit, buildPayload, router]);
+  }, [
+    submit,
+    buildPayload,
+    router,
+    patientType,
+    relationshipCatalog.relationships.length,
+    relationshipCatalog.error,
+  ]);
 
   return {
     ...form,
@@ -536,5 +576,12 @@ export function useConsultationRequestForm(patientType: PatientType) {
     isSaving,
     submitError,
     send,
+    relationships: relationshipCatalog.relationships.map((relationship) => ({
+      value: relationship.relId,
+      label: relationship.relDescription,
+    })),
+    isRelationshipsLoading: relationshipCatalog.isLoading,
+    relationshipsError: relationshipCatalog.error,
+    reloadRelationships: relationshipCatalog.reload,
   };
 }

@@ -1,13 +1,20 @@
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import PendingContentNotice from "@/components/feedback/pending-content-notice";
 import { HOME_CONTENT } from "@/content/home";
 import MissionVisionTabs from "@/features/content/components/mission-vision-tabs";
 import type { PublicContent } from "@/features/content/types/content-types";
 
+/** About section content */
 const { about } = HOME_CONTENT;
 
+/** Props for the about section */
 type AboutSectionProps = Pick<PublicContent, "mission" | "vision">;
 
+/**
+ * Renders the about section with mission and vision content.
+ * @param mission Mission content.
+ * @param vision Vision content.
+ */
 export default function AboutSection({ mission, vision }: AboutSectionProps) {
   const cards = [
     {

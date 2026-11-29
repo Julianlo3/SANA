@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { ImagePlus, Trash2 } from "lucide-react";
 import TextField from "@/components/forms/text-field";
 import { ApiError } from "@/types/api-types";

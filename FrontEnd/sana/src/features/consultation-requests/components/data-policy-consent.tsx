@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import LegalLinksText, { mentionsPrivacyPolicy } from "@/components/legal/legal-links-text";
+import LoadingSpinner from "@/components/feedback/loading-spinner";
 import { DATA_POLICY } from "@/config/data-policy";
 import { getPolicyDocument, type PolicyType } from "../services/policy-service";
 
@@ -64,6 +65,7 @@ export default function DataPolicyConsent({
   const placeholder = unavailable
     ? DATA_POLICY.unavailableLabel
     : DATA_POLICY.loadingLabel;
+  const isLoading = !text && state.status === "loading";
 
   return (
     <div>
@@ -82,7 +84,14 @@ export default function DataPolicyConsent({
         />
 
         <span className="text-xs leading-relaxed text-text-muted">
-          {text ? <LegalLinksText text={text} /> : placeholder}
+            {text && <LegalLinksText text={text} />}
+            {!text && isLoading && (
+              <output aria-live="polite" className="inline-flex items-center gap-2">
+              <LoadingSpinner size="sm" />
+              {placeholder}
+              </output>
+          )}
+            {!text && !isLoading && placeholder}
           {!(text && mentionsPrivacyPolicy(text)) && (
             <>
               {" "}

@@ -1,8 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import { Archive, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
@@ -144,7 +145,11 @@ export default function GalleryManagementPage() {
         {!editor && actionError && <InlineMessage tone="error">{actionError}</InlineMessage>}
 
         {isLoading ? (
-          <p className="py-12 text-center text-sm text-text-subtle">Cargando galería…</p>
+          <LoadingStatus
+            className="py-12"
+            label="Cargando galería…"
+            placement="section"
+          />
         ) : loadError ? (
           <InlineMessage tone="error">{loadError}</InlineMessage>
         ) : counts.all > 0 && images.length === 0 ? (

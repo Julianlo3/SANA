@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/loading-image";
 import PageDecor from "@/components/ui/page-decor";
 
 /**

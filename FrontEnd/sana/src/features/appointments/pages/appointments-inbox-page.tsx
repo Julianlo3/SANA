@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import { ApiError } from "@/types/api-types";
 import AppointmentInboxCard from "../components/appointment-inbox-card";
 import { listAppointments } from "../services/appointments-service";
@@ -98,7 +99,11 @@ export default function AppointmentsInboxPage() {
       )}
 
       {isLoading && (
-        <p className="mt-8 text-sm text-text-subtle">Cargando solicitudes…</p>
+        <LoadingStatus
+          className="mt-8"
+          label="Cargando solicitudes…"
+          placement="section"
+        />
       )}
 
       {!isLoading && !loadError && (

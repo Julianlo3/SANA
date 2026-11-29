@@ -1,9 +1,14 @@
 import { httpClient } from "@/services/api/http-client";
 import type {
   MyRequest,
+  MyDependent,
+  RegisterDependentPayload,
+  DependentAppointmentRequestPayload,
+  DependentAppointmentRequestReceipt,
   OwnProfile,
   UpdateOwnProfilePayload,
 } from "../types/my-account-types";
+import { ENDPOINTS } from "@/services/api/endpoints";
 
 /**
  * Retrieves own profile.
@@ -30,9 +35,46 @@ export async function updateOwnProfile(
  * @param signal Optional. Request cancellation signal.
  * @returns A promise resolving to the operation result.
  */
-
 export async function listMyRequests(signal?: AbortSignal): Promise<MyRequest[]> {
   return httpClient.get<MyRequest[]>("/appointments/my-requests", signal);
+}
+
+/**
+ * Lists my dependents.
+ * @param signal Optional. Request cancellation signal.
+ * @returns A promise resolving to the operation result.
+ */
+export async function listMyDependents(
+  signal?: AbortSignal,
+): Promise<MyDependent[]> {
+  return httpClient.get<MyDependent[]>(ENDPOINTS.myDependents, signal);
+}
+
+/**
+ * Registers a dependent under the signed-in consultant's account.
+ * @param payload Data for registering the dependent.
+ * @returns A promise resolving to the operation result.
+ */
+export async function registerMyDependent(
+  payload: RegisterDependentPayload,
+): Promise<MyDependent> {
+  return httpClient.post<MyDependent>(ENDPOINTS.myDependents, payload);
+}
+
+/**
+ * Requests a valuation for one of the signed-in consultant's dependents.
+ * @param dependentId The ID of the dependent.
+ * @param payload The appointment request payload.
+ * @returns A promise resolving to the operation result.
+ */
+export async function requestDependentAppointment(
+  dependentId: number,
+  payload: DependentAppointmentRequestPayload,
+): Promise<DependentAppointmentRequestReceipt> {
+  return httpClient.post<DependentAppointmentRequestReceipt>(
+    ENDPOINTS.myDependentRequest(dependentId),
+    payload,
+  );
 }
 
 /**

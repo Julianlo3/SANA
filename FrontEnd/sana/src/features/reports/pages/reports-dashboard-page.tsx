@@ -9,6 +9,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import PageDecor from "@/components/ui/page-decor";
 import { useReportsDashboard } from "../hooks/use-reports-dashboard";
 import {
@@ -1518,12 +1519,11 @@ export default function ReportsDashboardPage() {
           )}
 
           {isLoading && (
-            <p
-              role="status"
-              className="rounded-2xl border border-border bg-surface px-5 py-10 text-center text-sm text-text-subtle"
-            >
-              Cargando {activeTab.label.toLowerCase()}…
-            </p>
+            <LoadingStatus
+              className="rounded-2xl border border-border bg-surface px-5 py-10"
+              label={`Cargando ${activeTab.label.toLowerCase()}…`}
+              placement="section"
+            />
           )}
 
           {!isLoading && !error && !response && query.preset === "custom" && (

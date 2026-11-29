@@ -74,6 +74,7 @@ function createRequest(
   patientType: MyRequest["patientType"],
   patientName: string,
   appDate: string | null,
+  patientDependentId?: number,
 ): MyRequest {
   return {
     appId,
@@ -86,6 +87,7 @@ function createRequest(
     appCreatedAt: `2026-11-${String(appId).padStart(2, "0")}T10:00:00.000Z`,
     patientType,
     patientName,
+    patientDependentId,
     psychologistName: null,
   };
 }
@@ -125,7 +127,7 @@ describe("my requests section package gating", () => {
       screen.getByRole("button", {
         name: "Solicitar valoración para un dependiente",
       }).hasAttribute("disabled"),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("disables self valuation requests while a self package is active", async () => {
@@ -261,8 +263,8 @@ describe("my requests section package gating", () => {
     mocks.useMyRequests.mockReturnValue({
       requests: [
         createRequest(1, "confirmada", "self", "Ana Ejemplo", "2026-11-20"),
-        createRequest(2, "pendiente", "dependent", "Lucía", null),
-        createRequest(3, "realizada", "dependent", "Mateo", "2026-11-10"),
+        createRequest(2, "pendiente", "dependent", "Lucía", null, 31),
+        createRequest(3, "realizada", "dependent", "Mateo", "2026-11-10", 32),
       ],
       isLoading: false,
       loadError: null,
@@ -276,7 +278,7 @@ describe("my requests section package gating", () => {
     render(<MyRequestsSection />);
 
     fireEvent.change(screen.getByLabelText("Mostrar citas de"), {
-      target: { value: "dependent:Lucía" },
+      target: { value: "dependent:31" },
     });
 
     expect(screen.getAllByText(/Solicitud #/).map((element) => element.textContent)).toEqual([

@@ -228,7 +228,7 @@ export default function SlotPicker({
       getPsychologistCalendar(restrictedPsychologistId, controller.signal)
         .then((calendar) => {
           if (controller.signal.aborted) return;
-          const summaries = summarizeDays(calendar);
+          const summaries = summarizeDays(calendar, firstDay, lastDay);
           const slots: PublicAvailabilitySlot[] = [];
           for (const [day, summary] of summaries.entries()) {
             if (day < monthStart || day > monthEnd || day < today) continue;

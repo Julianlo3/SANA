@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
+import LoadingStatus from "@/components/feedback/loading-status";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
 import PageDecor from "@/components/ui/page-decor";
@@ -39,9 +40,7 @@ export default function UserEditPage({ userId }: { userId: number }) {
 
   if (isLoading) {
     return (
-      <p className="py-20 text-center text-sm text-text-subtle">
-        Cargando información…
-      </p>
+      <LoadingStatus label="Cargando información…" placement="page" />
     );
   }
 
