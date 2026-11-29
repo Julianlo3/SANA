@@ -176,7 +176,7 @@ export default function NewDependentRequestDialog({
 function DependentRegistrationSection({
   request,
 }: {
-  request: RequestState;
+  readonly request: RequestState;
 }) {
   return (
     <section aria-label="Registrar dependiente" className="space-y-4">
@@ -261,14 +261,14 @@ function DependentValuationSection({
   onOpenFollowUpPackage,
   onClose,
 }: {
-  request: RequestState;
-  profileIsLoading: boolean;
-  profileLoadError: string | null;
-  isDependentsLoading: boolean;
-  dependentsLoadError: string | null;
-  reloadDependents: () => void;
-  onOpenFollowUpPackage: Props["onOpenFollowUpPackage"];
-  onClose: () => void;
+  readonly request: RequestState;
+  readonly profileIsLoading: boolean;
+  readonly profileLoadError: string | null;
+  readonly isDependentsLoading: boolean;
+  readonly dependentsLoadError: string | null;
+  readonly reloadDependents: () => void;
+  readonly onOpenFollowUpPackage: Props["onOpenFollowUpPackage"];
+  readonly onClose: () => void;
 }) {
   return (
     <section aria-label="Solicitar valoración" className="space-y-4">
@@ -327,11 +327,11 @@ function SelectedDependentValuation({
   onOpenFollowUpPackage,
   onClose,
 }: {
-  request: RequestState;
-  profileIsLoading: boolean;
-  profileLoadError: string | null;
-  onOpenFollowUpPackage: Props["onOpenFollowUpPackage"];
-  onClose: () => void;
+  readonly request: RequestState;
+  readonly profileIsLoading: boolean;
+  readonly profileLoadError: string | null;
+  readonly onOpenFollowUpPackage: Props["onOpenFollowUpPackage"];
+  readonly onClose: () => void;
 }) {
   const dependent = request.selectedDependent;
   if (!dependent) return null;
@@ -368,9 +368,9 @@ function DependentBlockingMessage({
   onOpenFollowUpPackage,
   onClose,
 }: {
-  request: RequestState;
-  onOpenFollowUpPackage: Props["onOpenFollowUpPackage"];
-  onClose: () => void;
+  readonly request: RequestState;
+  readonly onOpenFollowUpPackage: Props["onOpenFollowUpPackage"];
+  readonly onClose: () => void;
 }) {
   const dependent = request.selectedDependent;
   if (!dependent || !request.blockingMessage) return null;
@@ -414,8 +414,8 @@ function InitialDependentValuationForm({
   request,
   profileIsLoading,
 }: {
-  request: RequestState;
-  profileIsLoading: boolean;
+  readonly request: RequestState;
+  readonly profileIsLoading: boolean;
 }) {
   const dependent = request.selectedDependent;
   if (!dependent) return null;
