@@ -929,4 +929,42 @@ describe('AppointmentsRepository dependent ownership, eligibility, and requests'
     expect(sql).toContain('($2::int IS NOT NULL AND app_patient_dependent_id = $2)');
     expect(sql).toContain('($2::int IS NULL AND req_id = $1 AND app_patient_dependent_id IS NULL)');
   });
+
+  it('rejects a midnight-crossing 23:00-00:00 Bogota slot during first-appointment auto-assignment', async () => {
+    const { repository, manager } = createTransactionalRepository();
+    manager.query
+      .mockResolvedValueOnce([{
+        per_id: 7,
+        identity_document: '10212265698',
+        matches_identity_document: true,
+        matches_email: true,
+        has_user: false,
+      }])
+      .mockResolvedValueOnce([]) // ensureRequesterRole
+      .mockResolvedValueOnce([]) // care_packages check
+      .mockResolvedValueOnce([]) // open valuation check
+      .mockResolvedValueOnce([{ count: 0 }]); // countPriorAppointments = 0
+
+    await expect(
+      repository.createRequest({
+        requester: requester(),
+        dependent: null,
+        appType: 'virtual',
+        appReason: null,
+        slot: {
+          appDate: new Date('2099-05-02T04:00:00.000Z'), // 2099-05-01 23:00 Bogota
+          duration: 60,
+        },
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({ error: 'SCHEDULE_SLOT_TAKEN' }),
+    });
+
+    expect(
+      manager.query.mock.calls.some(([sql]) =>
+        String(sql).includes('INSERT INTO schedule_occupancy'),
+      ),
+    ).toBe(false);
+  });
 });

@@ -73,7 +73,7 @@ export class ScheduleService {
   ): Promise<ScheduleBlockResponse> {
     this.ensurePsychologist(user);
 
-    if (dto.startTime >= dto.endTime) {
+    if (this.normalizeTime(dto.startTime) >= this.normalizeTime(dto.endTime)) {
       throw new BadRequestException({
         error: 'INVALID_TIME_RANGE',
         message: 'La hora de inicio debe ser anterior a la hora de finalización',
@@ -147,7 +147,7 @@ export class ScheduleService {
   ): Promise<RecurringScheduleBlockResponse> {
     this.ensurePsychologist(user);
 
-    if (dto.startTime >= dto.endTime) {
+    if (this.normalizeTime(dto.startTime) >= this.normalizeTime(dto.endTime)) {
       throw new BadRequestException({
         error: 'INVALID_TIME_RANGE',
         message: 'La hora de inicio debe ser anterior a la hora de finalización',
@@ -237,6 +237,9 @@ export class ScheduleService {
     });
     const slots = new Map<string, ScheduleAvailabilitySlot>();
     for (const row of rows) {
+      if (!this.isValidSameDaySlot(row.startTime, row.endTime)) {
+        continue;
+      }
       const key = `${row.date}|${row.startTime}|${row.endTime}`;
       const slot = slots.get(key) ?? {
         date: row.date,
@@ -274,6 +277,9 @@ export class ScheduleService {
 
     const uniqueSlots = new Map<string, PublicScheduleSlotDto>();
     for (const row of rows) {
+      if (!this.isValidSameDaySlot(row.startTime, row.endTime)) {
+        continue;
+      }
       const key = `${row.date}|${row.startTime}|${row.endTime}`;
       if (!uniqueSlots.has(key)) {
         uniqueSlots.set(key, {
@@ -355,5 +361,13 @@ export class ScheduleService {
         message: 'El ID del psicólogo debe ser un entero positivo',
       });
     }
+  }
+
+  private normalizeTime(value: string): string {
+    return value.length === 5 ? `${value}:00` : value.slice(0, 8);
+  }
+
+  private isValidSameDaySlot(startTime: string, endTime: string): boolean {
+    return this.normalizeTime(endTime) > this.normalizeTime(startTime);
   }
 }

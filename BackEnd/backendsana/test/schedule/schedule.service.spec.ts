@@ -362,4 +362,78 @@ describe('ScheduleService', () => {
 
     expect(result).toBe('slot_taken');
   });
+
+  it('defensively discards wrapped midnight slots (23:00-00:00) in secretary and public availability', async () => {
+    const { service, repository } = setup();
+    repository.findAvailability.mockResolvedValue([
+      {
+        date: '2026-10-06',
+        startTime: '09:00:00',
+        endTime: '10:00:00',
+        psychologistId: 10,
+        psychologistName: 'Ana',
+        speciality: 'Infantil',
+      },
+      {
+        date: '2026-10-06',
+        startTime: '23:00:00',
+        endTime: '00:00:00',
+        psychologistId: 10,
+        psychologistName: 'Ana',
+        speciality: 'Infantil',
+      },
+    ]);
+
+    const secretarySlots = await service.findAvailability({
+      appointmentStart: '2026-10-06T05:00:00.000Z',
+      duration: 60,
+      delayHours: 24,
+      psychologistIds: '10',
+    });
+    expect(secretarySlots).toEqual([
+      {
+        date: '2026-10-06',
+        startTime: '09:00:00',
+        endTime: '10:00:00',
+        psychologists: [{ id: 10, name: 'Ana', speciality: 'Infantil' }],
+      },
+    ]);
+
+    const publicSlots = await service.findPublicAvailability({
+      appointmentStart: '2026-10-06T05:00:00.000Z',
+      duration: 60,
+      delayHours: 24,
+    });
+    expect(publicSlots).toEqual([
+      {
+        date: '2026-10-06',
+        startTime: '09:00:00',
+        endTime: '10:00:00',
+      },
+    ]);
+  });
+
+  it('rejects equal block times even when one omits seconds (09:00 vs 09:00:00)', async () => {
+    const { service, repository } = setup();
+
+    await expect(
+      service.createMyBlock(user() as never, {
+        date: '2026-10-15',
+        startTime: '09:00',
+        endTime: '09:00:00',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      service.createMyRecurringBlock(user() as never, {
+        dayOfWeek: 2,
+        startTime: '09:00',
+        endTime: '09:00:00',
+        validFrom: '2026-10-01',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(repository.createBlock).not.toHaveBeenCalled();
+    expect(repository.createRecurringBlock).not.toHaveBeenCalled();
+  });
 });

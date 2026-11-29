@@ -1,5 +1,61 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ScheduleRepository } from '../../src/schedule/schedule.repository.js';
+import {
+  ScheduleRepository,
+  toBogotaSlotRange,
+} from '../../src/schedule/schedule.repository.js';
+
+describe('toBogotaSlotRange', () => {
+  it('computes same-day local bounds for normal daytime and late-evening slots', () => {
+    expect(toBogotaSlotRange(new Date('2026-10-06T14:00:00.000Z'), 60)).toEqual({
+      dateStr: '2026-10-06',
+      startTimeStr: '09:00:00',
+      endDateStr: '2026-10-06',
+      endTimeStr: '10:00:00',
+      crossesMidnight: false,
+    });
+
+    expect(toBogotaSlotRange(new Date('2026-10-07T03:00:00.000Z'), 60)).toEqual({
+      dateStr: '2026-10-06',
+      startTimeStr: '22:00:00',
+      endDateStr: '2026-10-06',
+      endTimeStr: '23:00:00',
+      crossesMidnight: false,
+    });
+
+    expect(toBogotaSlotRange(new Date('2026-10-07T04:00:00.000Z'), 30)).toEqual({
+      dateStr: '2026-10-06',
+      startTimeStr: '23:00:00',
+      endDateStr: '2026-10-06',
+      endTimeStr: '23:30:00',
+      crossesMidnight: false,
+    });
+  });
+
+  it('flags slots ending at midnight or crossing into the next local day', () => {
+    // 23:00 -> 00:00 America/Bogota
+    expect(toBogotaSlotRange(new Date('2026-10-07T04:00:00.000Z'), 60)).toMatchObject({
+      dateStr: '2026-10-06',
+      startTimeStr: '23:00:00',
+      endDateStr: '2026-10-07',
+      endTimeStr: '00:00:00',
+      crossesMidnight: true,
+    });
+
+    // 23:30 -> 00:30 America/Bogota
+    expect(toBogotaSlotRange(new Date('2026-10-07T04:30:00.000Z'), 60)).toMatchObject({
+      crossesMidnight: true,
+    });
+
+    // 22:00 -> 00:00 America/Bogota (120 min)
+    expect(toBogotaSlotRange(new Date('2026-10-07T03:00:00.000Z'), 120)).toMatchObject({
+      crossesMidnight: true,
+    });
+
+    // Non-positive duration or invalid date
+    expect(toBogotaSlotRange(new Date('2026-10-06T14:00:00.000Z'), 0).crossesMidnight).toBe(true);
+    expect(toBogotaSlotRange(new Date('invalid'), 60).crossesMidnight).toBe(true);
+  });
+});
 
 describe('ScheduleRepository.confirmWithSchedule', () => {
   it('confirms a pending request and upserts its occupancy in one transaction', async () => {
@@ -29,6 +85,12 @@ describe('ScheduleRepository.confirmWithSchedule', () => {
 
     expect(dataSource.transaction).toHaveBeenCalledOnce();
     expect(manager.query).toHaveBeenCalledTimes(8);
+    expect(manager.query.mock.calls[3][0]).toContain(
+      "($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date",
+    );
+    expect(manager.query.mock.calls[3][0]).not.toContain(
+      "($3::time + ($4 || ' minutes')::interval)::time",
+    );
     expect(manager.query.mock.calls[4][0]).toContain('app_id IS DISTINCT FROM $5');
     expect(manager.query.mock.calls[4][1]).toEqual([
       8,
@@ -40,41 +102,141 @@ describe('ScheduleRepository.confirmWithSchedule', () => {
     expect(manager.query.mock.calls[6][0]).toContain("app_state = 'confirmada'");
     expect(manager.query.mock.calls[7][0]).toContain('ON CONFLICT (app_id) DO UPDATE');
   });
+
+  it('rejects a 23:00-00:00 Bogota slot before checking availability or inserting occupancy', async () => {
+    const manager = { query: vi.fn() };
+    const dataSource = { query: vi.fn(), transaction: vi.fn() };
+    manager.query.mockResolvedValueOnce([{ psy_id: null, app_state: 'pendiente' }]);
+    dataSource.transaction.mockImplementation(async (callback) => callback(manager));
+
+    const repository = new ScheduleRepository(dataSource as never);
+    await expect(
+      repository.confirmWithSchedule({
+        appId: 42,
+        secretaryUserId: 3,
+        psyId: 8,
+        appDate: new Date('2026-10-07T04:00:00.000Z'), // 23:00 Bogota
+        appDuration: 60,
+      }),
+    ).resolves.toBe('slot_taken');
+
+    expect(manager.query).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ScheduleRepository.assignAppointmentSlot', () => {
+  it('rejects slots crossing Bogota midnight (23:00-00:00 and 22:00-00:00) with slot_taken', async () => {
+    const manager = { query: vi.fn() };
+    const dataSource = { query: vi.fn(), transaction: vi.fn() };
+    manager.query.mockResolvedValue([{ app_state: 'remitida', psy_id: 8 }]);
+    dataSource.transaction.mockImplementation(async (callback) => callback(manager));
+
+    const repository = new ScheduleRepository(dataSource as never);
+
+    await expect(
+      repository.assignAppointmentSlot({
+        appId: 50,
+        secretaryUserId: 3,
+        psyId: 8,
+        appDate: new Date('2026-10-07T04:00:00.000Z'), // 23:00-00:00 Bogota
+        appDuration: 60,
+      }),
+    ).resolves.toBe('slot_taken');
+
+    await expect(
+      repository.assignAppointmentSlot({
+        appId: 50,
+        secretaryUserId: 3,
+        psyId: 8,
+        appDate: new Date('2026-10-07T03:00:00.000Z'), // 22:00-00:00 Bogota
+        appDuration: 120,
+      }),
+    ).resolves.toBe('slot_taken');
+
+    expect(manager.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses timestamp-based availability and conflict checks without ::time wraparound', async () => {
+    const manager = { query: vi.fn() };
+    const dataSource = { query: vi.fn(), transaction: vi.fn() };
+    manager.query
+      .mockResolvedValueOnce([{ app_state: 'remitida', psy_id: 8 }])
+      .mockResolvedValueOnce([]) // advisory lock
+      .mockResolvedValueOnce([{ exists: true }]) // hasAvailability
+      .mockResolvedValueOnce([{ exists: false }]) // occupiedConflict
+      .mockResolvedValueOnce([{ exists: false }]) // assignedConflict
+      .mockResolvedValueOnce([]) // update appointment
+      .mockResolvedValueOnce([]); // upsert schedule_occupancy
+    dataSource.transaction.mockImplementation(async (callback) => callback(manager));
+
+    const repository = new ScheduleRepository(dataSource as never);
+    await expect(
+      repository.assignAppointmentSlot({
+        appId: 50,
+        secretaryUserId: 3,
+        psyId: 8,
+        appDate: new Date('2026-10-07T03:00:00.000Z'), // 22:00-23:00 Bogota
+        appDuration: 60,
+      }),
+    ).resolves.toBe('assigned');
+
+    const availabilitySql = manager.query.mock.calls[2][0] as string;
+    const occupancySql = manager.query.mock.calls[3][0] as string;
+    const appointmentsSql = manager.query.mock.calls[4][0] as string;
+
+    expect(availabilitySql).toContain('(sch_date + sch_end_time) >= ($2::date + $3::time + ($4 ||');
+    expect(availabilitySql).toContain('($2::date + srb_end_time) >= ($2::date + $3::time + ($4 ||');
+    expect(availabilitySql).not.toContain("($3::time + ($4 || ' minutes')::interval)::time");
+    expect(occupancySql).toContain('(occ_date + occ_start_time) < ($2::date + $3::time + ($4 ||');
+    expect(appointmentsSql).toContain("(app_date AT TIME ZONE 'America/Bogota') < ($3::date + $4::time + ($5 ||");
+  });
 });
 
 describe('ScheduleRepository.findAvailability', () => {
-  it('requires the complete appointment duration to fit within availability blocks', async () => {
+  it('requires the complete appointment duration to fit within same-day local timestamps without midnight wraparound', async () => {
     const dataSource = { query: vi.fn().mockResolvedValue([]) };
     const repository = new ScheduleRepository(dataSource as never);
 
     await repository.findAvailability({
-      appointmentStart: '2026-10-06T09:00:00.000Z',
+      appointmentStart: '2026-10-06T05:00:00.000Z',
       duration: 60,
-      delayHours: 8,
+      delayHours: 24,
+      psychologistIds: [8],
     });
 
-    const sql = dataSource.query.mock.calls[0][0] as string;
-    expect(sql).toContain(
-      "b.sch_start_time <= (s.start_at AT TIME ZONE 'America/Bogota')::time",
-    );
-    expect(sql).toContain(
-      "b.sch_end_time >= ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time",
-    );
-    expect(sql).toContain(
-      "r.srb_start_time <= (s.start_at AT TIME ZONE 'America/Bogota')::time",
-    );
-    expect(sql).toContain(
-      "r.srb_end_time >= ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time",
-    );
-    expect(sql).toContain(
-      "(s.start_at AT TIME ZONE 'America/Bogota')::date AS \"date\"",
-    );
+    const [sql, params] = dataSource.query.mock.calls[0] as [string, unknown[]];
+    expect(params).toEqual(['2026-10-06T05:00:00.000Z', 24, 60, [8]]);
+    expect(sql).toContain('WHERE local_end::date = local_start::date');
+    expect(sql).toContain('AND local_end > local_start');
+    expect(sql).toContain('AND (b.sch_date + b.sch_start_time) <= s.local_start');
+    expect(sql).toContain('AND (b.sch_date + b.sch_end_time) >= s.local_end');
+    expect(sql).toContain('AND (s.slot_date + r.srb_start_time) <= s.local_start');
+    expect(sql).toContain('AND (s.slot_date + r.srb_end_time) >= s.local_end');
+    expect(sql).toContain('AND (o.occ_date + o.occ_start_time) < s.local_end');
+    expect(sql).toContain('AND (o.occ_date + o.occ_end_time) > s.local_start');
+    expect(sql).toContain('SELECT s.slot_date AS "date", s.start_time AS "startTime"');
     expect(sql).toContain('FROM schedule_occupancy o');
     expect(sql).toContain("a.app_state IN ('asignada', 'confirmada')");
-    expect(sql).toContain('a.app_date < s.start_at + ($3 ||');
-    expect(sql).toContain(
-      "a.app_date + (a.app_duration || ' minutes')::interval > s.start_at",
+    expect(sql).toContain('AND a.app_date < s.end_at');
+    expect(sql).toContain("AND a.app_date + (a.app_duration || ' minutes')::interval > s.start_at");
+    expect(sql).not.toContain(
+      "b.sch_end_time >= ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time",
     );
+    expect(sql).not.toContain(
+      "o.occ_start_time < ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time",
+    );
+  });
+});
+
+describe('ScheduleRepository.checkPsychologistAvailability', () => {
+  it('evaluates recurring validity using Colombia local date rather than session CURRENT_DATE', async () => {
+    const dataSource = { query: vi.fn().mockResolvedValue([{ has_availability: true }]) };
+    const repository = new ScheduleRepository(dataSource as never);
+
+    await expect(repository.checkPsychologistAvailability(8)).resolves.toBe(true);
+    const sql = dataSource.query.mock.calls[0][0] as string;
+    expect(sql).toContain("(now() AT TIME ZONE 'America/Bogota')::date");
+    expect(sql).not.toContain('CURRENT_DATE');
   });
 });
 

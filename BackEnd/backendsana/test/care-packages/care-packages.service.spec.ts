@@ -392,6 +392,37 @@ describe('CarePackagesService', () => {
         ),
       ).rejects.toThrow(ConflictException);
     });
+    it('rejects scheduling a 23:00-00:00 Bogota slot that crosses midnight', async () => {
+      const { service, queryMock } = setup();
+      queryMock
+        .mockResolvedValueOnce([
+          {
+            cp_id: 1,
+            cp_state: 'activo',
+            cp_session_limit: 4,
+            psy_id: 10,
+            req_id: 42,
+          },
+        ])
+        .mockResolvedValueOnce([{ count: 1 }]); // 1 used out of 4 limit
+
+      await expect(
+        service.scheduleAppointment(
+          1,
+          { appDate: '2099-05-02T04:00:00.000Z' }, // 2099-05-01 23:00 Bogota
+          { requesterId: 42 },
+        ),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: expect.objectContaining({ error: 'SCHEDULE_SLOT_TAKEN' }),
+      });
+
+      expect(
+        queryMock.mock.calls.some(([sql]) =>
+          String(sql).includes('INSERT INTO schedule_occupancy'),
+        ),
+      ).toBe(false);
+    });
   });
 
   describe('follow-up valuation after finalized care package', () => {
@@ -482,7 +513,7 @@ describe('CarePackagesService', () => {
 
     it('schedules a new confirmed valuation appointment strictly with the treating psychologist when package is finalized', async () => {
       const { service, queryMock } = setup();
-      const futureDate = new Date(Date.now() + 86400000).toISOString();
+      const futureDate = '2099-05-01T17:00:00.000Z'; // 12:00 Bogota
 
       queryMock
         .mockResolvedValueOnce([

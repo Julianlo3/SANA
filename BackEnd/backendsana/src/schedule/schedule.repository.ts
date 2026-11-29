@@ -32,6 +32,55 @@ export function toBogotaParts(date: Date): { dateStr: string; timeStr: string } 
 }
 
 /**
+ * Límites locales en hora de Colombia (America/Bogota) para una franja
+ * iniciada en `startDate` con duración `durationMinutes`.
+ * Permite detectar de forma segura si la franja cruza medianoche.
+ */
+export interface BogotaSlotRange {
+  dateStr: string;
+  startTimeStr: string;
+  endDateStr: string;
+  endTimeStr: string;
+  crossesMidnight: boolean;
+}
+
+/**
+ * Calcula los límites locales en America/Bogota de un intervalo [startDate, startDate + durationMinutes).
+ * Si el fin cae en otro día calendario o no es estrictamente posterior al inicio,
+ * `crossesMidnight` será `true` y la franja no puede existir dentro de un bloque diario.
+ */
+export function toBogotaSlotRange(
+  startDate: Date,
+  durationMinutes: number,
+): BogotaSlotRange {
+  if (
+    Number.isNaN(startDate.getTime()) ||
+    !Number.isFinite(durationMinutes) ||
+    durationMinutes <= 0
+  ) {
+    return {
+      dateStr: '',
+      startTimeStr: '',
+      endDateStr: '',
+      endTimeStr: '',
+      crossesMidnight: true,
+    };
+  }
+  const start = toBogotaParts(startDate);
+  const end = toBogotaParts(
+    new Date(startDate.getTime() + durationMinutes * 60_000),
+  );
+  return {
+    dateStr: start.dateStr,
+    startTimeStr: start.timeStr,
+    endDateStr: end.dateStr,
+    endTimeStr: end.timeStr,
+    crossesMidnight:
+      end.dateStr !== start.dateStr || end.timeStr <= start.timeStr,
+  };
+}
+
+/**
  * Repository for handling schedule-related database operations, including schedule blocks and recurring schedule blocks for psychologists.
  */
 @Injectable()
@@ -58,9 +107,9 @@ export class ScheduleRepository {
              AND a.app_date IS NOT NULL
              AND a.app_duration IS NOT NULL
              AND (a.app_date AT TIME ZONE 'America/Bogota')::date = schedule.sch_date
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time < schedule.sch_end_time
+             AND (a.app_date AT TIME ZONE 'America/Bogota') < (schedule.sch_date + schedule.sch_end_time)
              AND ((a.app_date + (a.app_duration || ' minutes')::interval)
-                  AT TIME ZONE 'America/Bogota')::time > schedule.sch_start_time
+                  AT TIME ZONE 'America/Bogota') > (schedule.sch_date + schedule.sch_start_time)
            ORDER BY a.app_date
            LIMIT 1
          ) AS "appointmentId"
@@ -223,9 +272,9 @@ export class ScheduleRepository {
              AND a.app_date IS NOT NULL
              AND a.app_duration IS NOT NULL
              AND (a.app_date AT TIME ZONE 'America/Bogota')::date = s.sch_date
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time < s.sch_end_time
+             AND (a.app_date AT TIME ZONE 'America/Bogota') < (s.sch_date + s.sch_end_time)
              AND ((a.app_date + (a.app_duration || ' minutes')::interval)
-                  AT TIME ZONE 'America/Bogota')::time > s.sch_start_time
+                  AT TIME ZONE 'America/Bogota') > (s.sch_date + s.sch_start_time)
          )
        RETURNING s.sch_id`,
       [blockId, psychologistId],
@@ -251,9 +300,9 @@ export class ScheduleRepository {
              AND a.app_date IS NOT NULL
              AND a.app_duration IS NOT NULL
              AND (a.app_date AT TIME ZONE 'America/Bogota')::date = s.sch_date
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time < s.sch_end_time
+             AND (a.app_date AT TIME ZONE 'America/Bogota') < (s.sch_date + s.sch_end_time)
              AND ((a.app_date + (a.app_duration || ' minutes')::interval)
-                  AT TIME ZONE 'America/Bogota')::time > s.sch_start_time
+                  AT TIME ZONE 'America/Bogota') > (s.sch_date + s.sch_start_time)
          ) AS occupied`,
       [blockId, psychologistId],
     );
@@ -290,11 +339,11 @@ export class ScheduleRepository {
                      AND COALESCE(schedule_recurring_blocks.srb_valid_until, 'infinity'::date)
              AND EXTRACT(ISODOW FROM (a.app_date AT TIME ZONE 'America/Bogota')::date)
                  = schedule_recurring_blocks.srb_day_of_week
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time
-                 < schedule_recurring_blocks.srb_end_time
+             AND (a.app_date AT TIME ZONE 'America/Bogota')
+                 < ((a.app_date AT TIME ZONE 'America/Bogota')::date + schedule_recurring_blocks.srb_end_time)
              AND ((a.app_date + (a.app_duration || ' minutes')::interval)
-                  AT TIME ZONE 'America/Bogota')::time
-                 > schedule_recurring_blocks.srb_start_time
+                  AT TIME ZONE 'America/Bogota')
+                 > ((a.app_date AT TIME ZONE 'America/Bogota')::date + schedule_recurring_blocks.srb_start_time)
          ) AS "hasAppointments"
        FROM schedule_recurring_blocks
        WHERE psy_id = $1
@@ -405,9 +454,9 @@ export class ScheduleRepository {
                  BETWEEN r.srb_valid_from AND COALESCE(r.srb_valid_until, 'infinity'::date)
              AND EXTRACT(ISODOW FROM (a.app_date AT TIME ZONE 'America/Bogota')::date)
                  = r.srb_day_of_week
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time < r.srb_end_time
+             AND (a.app_date AT TIME ZONE 'America/Bogota') < ((a.app_date AT TIME ZONE 'America/Bogota')::date + r.srb_end_time)
              AND ((a.app_date + (a.app_duration || ' minutes')::interval)
-                  AT TIME ZONE 'America/Bogota')::time > r.srb_start_time
+                  AT TIME ZONE 'America/Bogota') > ((a.app_date AT TIME ZONE 'America/Bogota')::date + r.srb_start_time)
          )
        RETURNING r.srb_id`,
       [blockId, psychologistId],
@@ -436,9 +485,9 @@ export class ScheduleRepository {
                  BETWEEN r.srb_valid_from AND COALESCE(r.srb_valid_until, 'infinity'::date)
              AND EXTRACT(ISODOW FROM (a.app_date AT TIME ZONE 'America/Bogota')::date)
                  = r.srb_day_of_week
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time < r.srb_end_time
+             AND (a.app_date AT TIME ZONE 'America/Bogota') < ((a.app_date AT TIME ZONE 'America/Bogota')::date + r.srb_end_time)
              AND ((a.app_date + (a.app_duration || ' minutes')::interval)
-                  AT TIME ZONE 'America/Bogota')::time > r.srb_start_time
+                  AT TIME ZONE 'America/Bogota') > ((a.app_date AT TIME ZONE 'America/Bogota')::date + r.srb_start_time)
          ) AS occupied`,
       [blockId, psychologistId],
     );
@@ -464,16 +513,35 @@ export class ScheduleRepository {
       `WITH availability_window AS (
          SELECT $1::timestamptz AS start_at,
                 ($1::timestamptz + ($2 || ' hours')::interval) AS end_at
-       ), slots AS (
+       ), raw_slots AS (
          SELECT generate_series(
            start_at,
            end_at - ($3 || ' minutes')::interval,
            ($3 || ' minutes')::interval
          ) AS start_at
          FROM availability_window
+       ), slot_bounds AS (
+         SELECT
+           r.start_at,
+           r.start_at + ($3 || ' minutes')::interval AS end_at,
+           (r.start_at AT TIME ZONE 'America/Bogota') AS local_start,
+           ((r.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota') AS local_end
+         FROM raw_slots r
+       ), slots AS (
+         SELECT
+           start_at,
+           end_at,
+           local_start,
+           local_end,
+           local_start::date AS slot_date,
+           local_start::time AS start_time,
+           local_end::time AS end_time
+         FROM slot_bounds
+         WHERE local_end::date = local_start::date
+           AND local_end > local_start
        )
-       SELECT (s.start_at AT TIME ZONE 'America/Bogota')::date AS "date", (s.start_at AT TIME ZONE 'America/Bogota')::time AS "startTime",
-         ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time AS "endTime",
+       SELECT s.slot_date AS "date", s.start_time AS "startTime",
+         s.end_time AS "endTime",
          p.psy_id AS "psychologistId", per.per_name AS "psychologistName",
          p.psy_speciality AS speciality
        FROM slots s
@@ -484,26 +552,27 @@ export class ScheduleRepository {
          AND (
            EXISTS (
              SELECT 1 FROM schedule b
-             WHERE b.psy_id = p.psy_id AND b.sch_date = (s.start_at AT TIME ZONE 'America/Bogota')::date
-               AND b.sch_start_time <= (s.start_at AT TIME ZONE 'America/Bogota')::time
-               AND b.sch_end_time >= ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time
+             WHERE b.psy_id = p.psy_id
+               AND b.sch_date = s.slot_date
+               AND (b.sch_date + b.sch_start_time) <= s.local_start
+               AND (b.sch_date + b.sch_end_time) >= s.local_end
            )
            OR EXISTS (
              SELECT 1 FROM schedule_recurring_blocks r
              WHERE r.psy_id = p.psy_id AND r.srb_active = true
-               AND r.srb_day_of_week = EXTRACT(ISODOW FROM (s.start_at AT TIME ZONE 'America/Bogota')::date)
-               AND r.srb_valid_from <= (s.start_at AT TIME ZONE 'America/Bogota')::date
-               AND (r.srb_valid_until IS NULL OR r.srb_valid_until >= (s.start_at AT TIME ZONE 'America/Bogota')::date)
-               AND r.srb_start_time <= (s.start_at AT TIME ZONE 'America/Bogota')::time
-               AND r.srb_end_time >= ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time
+               AND r.srb_day_of_week = EXTRACT(ISODOW FROM s.slot_date)
+               AND r.srb_valid_from <= s.slot_date
+               AND (r.srb_valid_until IS NULL OR r.srb_valid_until >= s.slot_date)
+               AND (s.slot_date + r.srb_start_time) <= s.local_start
+               AND (s.slot_date + r.srb_end_time) >= s.local_end
            )
          )
          AND NOT EXISTS (
            SELECT 1 FROM schedule_occupancy o
            WHERE o.psy_id = p.psy_id
-             AND o.occ_date = (s.start_at AT TIME ZONE 'America/Bogota')::date
-             AND o.occ_start_time < ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time
-             AND o.occ_end_time > (s.start_at AT TIME ZONE 'America/Bogota')::time
+             AND o.occ_date = s.slot_date
+             AND (o.occ_date + o.occ_start_time) < s.local_end
+             AND (o.occ_date + o.occ_end_time) > s.local_start
          )
          AND NOT EXISTS (
            SELECT 1 FROM appointments a
@@ -511,7 +580,7 @@ export class ScheduleRepository {
              AND a.app_state IN ('asignada', 'confirmada')
              AND a.app_date IS NOT NULL
              AND a.app_duration IS NOT NULL
-             AND a.app_date < s.start_at + ($3 || ' minutes')::interval
+             AND a.app_date < s.end_at
              AND a.app_date + (a.app_duration || ' minutes')::interval > s.start_at
          )
        ORDER BY s.start_at, per.per_name`,
@@ -549,9 +618,11 @@ export class ScheduleRepository {
           return 'not_assignable';
         }
 
-        const { dateStr: appDateStr, timeStr: appTimeStr } = toBogotaParts(
-          params.appDate,
-        );
+        const slotRange = toBogotaSlotRange(params.appDate, params.appDuration);
+        if (slotRange.crossesMidnight) {
+          return 'slot_taken';
+        }
+        const { dateStr: appDateStr, startTimeStr: appTimeStr } = slotRange;
 
         await manager.query(
           `SELECT pg_advisory_xact_lock($1, hashtext($2::text))`,
@@ -564,8 +635,9 @@ export class ScheduleRepository {
            FROM schedule
            WHERE psy_id = $1
              AND sch_date = $2::date
-             AND sch_start_time <= $3::time
-             AND sch_end_time >= ($3::time + ($4 || ' minutes')::interval)::time
+             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+             AND (sch_date + sch_start_time) <= ($2::date + $3::time)
+             AND (sch_date + sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          ) OR EXISTS (
            SELECT 1
            FROM schedule_recurring_blocks
@@ -574,8 +646,9 @@ export class ScheduleRepository {
              AND srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
              AND srb_valid_from <= $2::date
              AND (srb_valid_until IS NULL OR srb_valid_until >= $2::date)
-             AND srb_start_time <= $3::time
-             AND srb_end_time >= ($3::time + ($4 || ' minutes')::interval)::time
+             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+             AND ($2::date + srb_start_time) <= ($2::date + $3::time)
+             AND ($2::date + srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          ) AS exists`,
           [params.psyId, appDateStr, appTimeStr, params.appDuration],
         );
@@ -587,8 +660,8 @@ export class ScheduleRepository {
            WHERE psy_id = $1
              AND occ_date = $2::date
              AND app_id IS DISTINCT FROM $5
-             AND occ_start_time < ($3::time + ($4 || ' minutes')::interval)::time
-             AND occ_end_time > $3::time
+             AND (occ_date + occ_start_time) < ($2::date + $3::time + ($4 || ' minutes')::interval)
+             AND (occ_date + occ_end_time) > ($2::date + $3::time)
          ) AS exists`,
           [params.psyId, appDateStr, appTimeStr, params.appDuration, params.appId],
         );
@@ -601,9 +674,9 @@ export class ScheduleRepository {
              AND psy_id = $2
              AND app_state IN ('asignada', 'confirmada')
              AND app_date IS NOT NULL
-             AND (app_date AT TIME ZONE 'America/Bogota')::date = $3::date
-             AND (app_date AT TIME ZONE 'America/Bogota')::time < ($4::time + ($5 || ' minutes')::interval)::time
-             AND ((app_date + (app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time > $4::time
+             AND app_duration IS NOT NULL
+             AND (app_date AT TIME ZONE 'America/Bogota') < ($3::date + $4::time + ($5 || ' minutes')::interval)
+             AND ((app_date + (app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota') > ($3::date + $4::time)
          ) AS exists`,
           [params.appId, params.psyId, appDateStr, appTimeStr, params.appDuration],
         );
@@ -629,7 +702,7 @@ export class ScheduleRepository {
            psy_id, app_id, occ_date, occ_start_time, occ_end_time, source_type
          )
          VALUES ($1, $2, $3::date, $4::time,
-                 ($4::time + ($5 || ' minutes')::interval)::time, 'appointment')
+                 ($3::date + $4::time + ($5 || ' minutes')::interval)::time, 'appointment')
          ON CONFLICT (app_id) DO UPDATE SET
            psy_id = EXCLUDED.psy_id,
            occ_date = EXCLUDED.occ_date,
@@ -657,7 +730,7 @@ export class ScheduleRepository {
          SELECT 1 FROM schedule_recurring_blocks
          WHERE psy_id = $1
            AND srb_active = true
-           AND (srb_valid_until IS NULL OR srb_valid_until >= CURRENT_DATE)
+           AND (srb_valid_until IS NULL OR srb_valid_until >= (now() AT TIME ZONE 'America/Bogota')::date)
          LIMIT 1
        ) AS has_availability`,
       [psychologistId],
@@ -690,9 +763,11 @@ export class ScheduleRepository {
         return 'slot_taken';
       }
 
-      const { dateStr: appDateStr, timeStr: appTimeStr } = toBogotaParts(
-        params.appDate,
-      );
+      const slotRange = toBogotaSlotRange(params.appDate, params.appDuration);
+      if (slotRange.crossesMidnight) {
+        return 'slot_taken';
+      }
+      const { dateStr: appDateStr, startTimeStr: appTimeStr } = slotRange;
 
       await manager.query(
         `SELECT pg_advisory_xact_lock($1, hashtext($2::text))`,
@@ -720,8 +795,9 @@ export class ScheduleRepository {
            SELECT 1 FROM schedule
            WHERE psy_id = $1
              AND sch_date = $2::date
-             AND sch_start_time <= $3::time
-             AND sch_end_time >= ($3::time + ($4 || ' minutes')::interval)::time
+             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+             AND (sch_date + sch_start_time) <= ($2::date + $3::time)
+             AND (sch_date + sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          ) OR EXISTS (
            SELECT 1 FROM schedule_recurring_blocks
            WHERE psy_id = $1
@@ -729,8 +805,9 @@ export class ScheduleRepository {
              AND srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
              AND srb_valid_from <= $2::date
              AND (srb_valid_until IS NULL OR srb_valid_until >= $2::date)
-             AND srb_start_time <= $3::time
-             AND srb_end_time >= ($3::time + ($4 || ' minutes')::interval)::time
+             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+             AND ($2::date + srb_start_time) <= ($2::date + $3::time)
+             AND ($2::date + srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          ) AS exists`,
         [params.psyId, appDateStr, appTimeStr, params.appDuration],
       );
@@ -742,8 +819,8 @@ export class ScheduleRepository {
            WHERE psy_id = $1
              AND occ_date = $2::date
              AND app_id IS DISTINCT FROM $5
-             AND occ_start_time < ($3::time + ($4 || ' minutes')::interval)::time
-             AND occ_end_time > $3::time
+             AND (occ_date + occ_start_time) < ($2::date + $3::time + ($4 || ' minutes')::interval)
+             AND (occ_date + occ_end_time) > ($2::date + $3::time)
          ) AS exists`,
         [params.psyId, appDateStr, appTimeStr, params.appDuration, params.appId],
       );
@@ -756,9 +833,9 @@ export class ScheduleRepository {
              AND psy_id = $2
              AND app_state IN ('asignada', 'confirmada')
              AND app_date IS NOT NULL
-             AND (app_date AT TIME ZONE 'America/Bogota')::date = $3::date
-             AND (app_date AT TIME ZONE 'America/Bogota')::time < ($4::time + ($5 || ' minutes')::interval)::time
-             AND ((app_date + (app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time > $4::time
+             AND app_duration IS NOT NULL
+             AND (app_date AT TIME ZONE 'America/Bogota') < ($3::date + $4::time + ($5 || ' minutes')::interval)
+             AND ((app_date + (app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota') > ($3::date + $4::time)
          ) AS exists`,
         [params.appId, params.psyId, appDateStr, appTimeStr, params.appDuration],
       );
@@ -777,7 +854,7 @@ export class ScheduleRepository {
            psy_id, app_id, occ_date, occ_start_time, occ_end_time, source_type
          )
          VALUES ($1, $2, $3::date, $4::time,
-                 ($4::time + ($5 || ' minutes')::interval)::time, 'appointment')
+                 ($3::date + $4::time + ($5 || ' minutes')::interval)::time, 'appointment')
          ON CONFLICT (app_id) DO UPDATE SET
            psy_id = EXCLUDED.psy_id,
            occ_date = EXCLUDED.occ_date,

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { toBogotaParts } from '../schedule/schedule.repository.js';
+import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
 import type { AcceptanceChannel } from '../policy/acceptance-channel.js';
 
 /**
@@ -1080,7 +1080,15 @@ export class AppointmentsRepository {
       });
     }
 
-    const { dateStr, timeStr } = toBogotaParts(slot.appDate);
+    const slotRange = toBogotaSlotRange(slot.appDate, slot.duration);
+    if (slotRange.crossesMidnight) {
+      throw new ConflictException({
+        error: 'SCHEDULE_SLOT_TAKEN',
+        message:
+          'La franja horaria seleccionada ya no se encuentra disponible. Por favor seleccione otro horario.',
+      });
+    }
+    const { dateStr, startTimeStr: timeStr } = slotRange;
     await executor.query(
       `SELECT pg_advisory_xact_lock(hashtext('slot_assignment'), hashtext($1::text || $2::text))`,
       [dateStr, timeStr],
@@ -1096,8 +1104,9 @@ export class AppointmentsRepository {
              SELECT 1 FROM schedule b
              WHERE b.psy_id = p.psy_id
                AND b.sch_date = $1::date
-               AND b.sch_start_time <= $2::time
-               AND b.sch_end_time >= ($2::time + ($3 || ' minutes')::interval)::time
+               AND ($1::date + $2::time + ($3 || ' minutes')::interval)::date = $1::date
+               AND (b.sch_date + b.sch_start_time) <= ($1::date + $2::time)
+               AND (b.sch_date + b.sch_end_time) >= ($1::date + $2::time + ($3 || ' minutes')::interval)
            )
            OR EXISTS (
              SELECT 1 FROM schedule_recurring_blocks r
@@ -1106,25 +1115,26 @@ export class AppointmentsRepository {
                AND r.srb_day_of_week = EXTRACT(ISODOW FROM $1::date)
                AND r.srb_valid_from <= $1::date
                AND (r.srb_valid_until IS NULL OR r.srb_valid_until >= $1::date)
-               AND r.srb_start_time <= $2::time
-               AND r.srb_end_time >= ($2::time + ($3 || ' minutes')::interval)::time
+               AND ($1::date + $2::time + ($3 || ' minutes')::interval)::date = $1::date
+               AND ($1::date + r.srb_start_time) <= ($1::date + $2::time)
+               AND ($1::date + r.srb_end_time) >= ($1::date + $2::time + ($3 || ' minutes')::interval)
            )
          )
          AND NOT EXISTS (
            SELECT 1 FROM schedule_occupancy o
            WHERE o.psy_id = p.psy_id
              AND o.occ_date = $1::date
-             AND o.occ_start_time < ($2::time + ($3 || ' minutes')::interval)::time
-             AND o.occ_end_time > $2::time
+             AND (o.occ_date + o.occ_start_time) < ($1::date + $2::time + ($3 || ' minutes')::interval)
+             AND (o.occ_date + o.occ_end_time) > ($1::date + $2::time)
          )
          AND NOT EXISTS (
            SELECT 1 FROM appointments a
            WHERE a.psy_id = p.psy_id
              AND a.app_state IN ('asignada', 'confirmada')
              AND a.app_date IS NOT NULL
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::date = $1::date
-             AND (a.app_date AT TIME ZONE 'America/Bogota')::time < ($2::time + ($3 || ' minutes')::interval)::time
-             AND ((a.app_date + (a.app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time > $2::time
+             AND a.app_duration IS NOT NULL
+             AND (a.app_date AT TIME ZONE 'America/Bogota') < ($1::date + $2::time + ($3 || ' minutes')::interval)
+             AND ((a.app_date + (a.app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota') > ($1::date + $2::time)
          )
          AND p.psy_id <> $4
        ORDER BY (
@@ -1517,13 +1527,16 @@ export class AppointmentsRepository {
     const appId = result[0].app_id;
 
     if (isAssigned && params.slot) {
-      const { dateStr, timeStr } = toBogotaParts(params.slot.appDate);
+      const { dateStr, startTimeStr: timeStr } = toBogotaSlotRange(
+        params.slot.appDate,
+        params.slot.duration,
+      );
       await executor.query(
         `INSERT INTO schedule_occupancy (
            psy_id, app_id, occ_date, occ_start_time, occ_end_time, source_type
          )
          VALUES ($1, $2, $3::date, $4::time,
-                 ($4::time + ($5 || ' minutes')::interval)::time, 'appointment')`,
+                 ($3::date + $4::time + ($5 || ' minutes')::interval)::time, 'appointment')`,
         [params.slot.psyId, appId, dateStr, timeStr, params.slot.duration],
       );
     }
