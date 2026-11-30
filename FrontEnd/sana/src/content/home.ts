@@ -11,11 +11,10 @@ export const HOME_CONTENT = {
   hero: {
     eyebrow: "Fundación sin ánimo de lucro",
     title:
-      "Únete a quienes ayudan a transformar la vida de las niñas y los niños",
-    description:
-      "Texto pendiente: frase de presentación de la fundación, su propósito y a quiénes acompaña.",
-    primaryAction: "Solicitar una cita",
-    secondaryAction: "Conoce la fundación",
+      "Únete a quienes ayudan a transformar la vida de nuestra población vulnerable",
+    slogan: "Seguimos generando tejido para la construcción social",
+    donateAction: "Quiero donar",
+    appointmentAction: "Solicitar atención psicológica",
   },
 
   about: {
@@ -78,7 +77,9 @@ export const HOME_CONTENT = {
   donation: {
     title: "Tu aporte transforma vidas",
     description:
-      "Texto pendiente: mensaje que invita a donar y explica en qué se usan los aportes.",
+      "Cada gesto de solidaridad, por pequeño que parezca, tiene el poder de generar grandes cambios. Con tu apoyo llevamos esperanza, oportunidades y sonrisas a nuestros niños, niñas y adolescentes.",
+    closing:
+      "¡Súmate a esta causa! Juntos podemos dejar huellas de amor que perduren para siempre.",
     action: "Quiero donar",
     image: {
       src: "/images/ninos-arbol.jpg",

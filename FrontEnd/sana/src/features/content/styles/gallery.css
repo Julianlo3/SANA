@@ -8,8 +8,9 @@
   --frame-bottom: 22px;
   --row-gap: 16px;
   --item-gap: 16px;
+  --tilt: -2deg;
   --fade: 6%;
-  --wall-h: 350px;
+  --wall-h: 370px;
   --space-top: 4px;
   --space-bottom: 16px;
   --bleed: 56px;
@@ -30,8 +31,9 @@
     --frame-bottom: 30px;
     --row-gap: 24px;
     --item-gap: 24px;
+    --tilt: -3deg;
     --fade: 9%;
-    --wall-h: 480px;
+    --wall-h: 520px;
     --space-top: 8px;
     --space-bottom: 24px;
   }
@@ -44,16 +46,18 @@
     --frame-bottom: 36px;
     --row-gap: 30px;
     --item-gap: 30px;
-    --wall-h: 560px;
+    --wall-h: 600px;
   }
 }
 
-.gallery-wall-rows {
+.gallery-wall-tilt {
   flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--row-gap);
-  width: 100%;
+  width: 130%;
+  margin-left: -15%;
+  transform: rotate(var(--tilt));
 }
 
 .gallery-row-shell {
@@ -120,6 +124,7 @@
   border-radius: 3px;
   background: #fff;
   box-shadow: 0 8px 18px -10px rgba(153, 53, 86, 0.5);
+  transform: rotate(var(--rot));
   transition: transform 550ms var(--gallery-ease);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -139,7 +144,7 @@
 .gallery-polaroid-card:focus-visible {
   outline: 3px solid #993556;
   outline-offset: 4px;
-  transform: translateY(-10px) scale(1.06);
+  transform: rotate(0deg) translateY(-10px) scale(1.06);
 }
 
 .gallery-polaroid-photo {
@@ -157,7 +162,7 @@
 
 @media (hover: hover) {
   .gallery-polaroid-card:hover {
-    transform: translateY(-10px) scale(1.06);
+    transform: rotate(0deg) translateY(-10px) scale(1.06);
   }
 
   .gallery-polaroid-card:hover::after {
@@ -281,7 +286,7 @@
 
   .gallery-polaroid-card:hover,
   .gallery-polaroid-card:focus-visible {
-    transform: none;
+    transform: rotate(var(--rot));
   }
 
   .gallery-blob,
