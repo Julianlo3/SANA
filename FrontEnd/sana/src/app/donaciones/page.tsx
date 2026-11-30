@@ -1,14 +1,13 @@
 import { Metadata } from 'next';
 import {
   Heart,
-  Sparkles,
-  Users,
   HelpCircle,
 } from 'lucide-react';
 import PublicHeader from '@/components/navigation/public-header';
 import PublicFooter from '@/components/navigation/public-footer';
 import DonationForm from '@/features/donations/components/donation-form';
 import DonationBannerCarousel from '@/features/donations/components/donation-banner-carousel';
+import DonationImpactCards from '@/features/donations/components/donation-impact-cards';
 import { getPublicBanners } from '@/features/content/services/public-content-service';
 
 /**
@@ -67,43 +66,7 @@ export default async function DonacionesPage() {
                   ¿Cómo se invierte tu donación?
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary-dark)] mb-3">
-                      <Heart className="h-5 w-5" />
-                    </div>
-                    <h3 className="font-bold text-xs text-[var(--color-text)]">
-                      Atención Terapéutica
-                    </h3>
-                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)] leading-relaxed">
-                      Consultas de psicología y apoyo emocional continuo.
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)] mb-3">
-                      <Sparkles className="h-5 w-5" />
-                    </div>
-                    <h3 className="font-bold text-xs text-[var(--color-text)]">
-                      Nutrición & Salud
-                    </h3>
-                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)] leading-relaxed">
-                      Refrigerios y seguimiento nutricional regular.
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-xs">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary-dark)] mb-3">
-                      <Users className="h-5 w-5" />
-                    </div>
-                    <h3 className="font-bold text-xs text-[var(--color-text)]">
-                      Talleres y Familia
-                    </h3>
-                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)] leading-relaxed">
-                      Acompañamiento a madres, padres y cuidadores.
-                    </p>
-                  </div>
-                </div>
+                <DonationImpactCards />
               </div>
 
               {/* Preguntas frecuentes rápidas */}

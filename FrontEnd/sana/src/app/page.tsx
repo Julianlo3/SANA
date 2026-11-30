@@ -1,11 +1,8 @@
 import { Suspense } from "react";
-import Image from "@/components/ui/loading-image";
-import Link from "next/link";
 import {
   HeartHandshake,
   ShieldCheck,
   Users,
-  CalendarCheck,
 } from "lucide-react";
 import PublicHeader from "@/components/navigation/public-header";
 import PublicFooter from "@/components/navigation/public-footer";
@@ -13,7 +10,9 @@ import PendingContentNotice from "@/components/feedback/pending-content-notice";
 import { FEATURES } from "@/config/features";
 import { HOME_CONTENT } from "@/content/home";
 import AboutSection from "@/features/content/components/about-section";
+import DonationCallout from "@/features/content/components/donation-callout";
 import GallerySection from "@/features/content/components/gallery-section";
+import HeroBand from "@/features/content/components/hero-band";
 import HeroCarousel from "@/features/content/components/hero-carousel";
 import HomeNews from "@/features/content/components/home-news";
 import NewsSectionSkeleton from "@/features/content/components/news-section-skeleton";
@@ -28,10 +27,9 @@ import {
 } from "@/features/content/services/public-content-service";
 
 /**
- * Defines module-level values for hero and programs and services and team and news and gallery and donation.
+ * Defines module-level values for programs and services and team and news and gallery.
  */
-const { hero, programs, services, team, news, gallery, donation } =
-  HOME_CONTENT;
+const { programs, services, team, news, gallery } = HOME_CONTENT;
 
 /**
  * Defines the program icons.
@@ -69,29 +67,7 @@ export default async function HomePage() {
             alt: banner.imageAlt,
           }))}
         >
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-accent/35 px-11 py-6 text-center sm:px-24 sm:py-8">
-            <div className="mx-auto max-w-3xl">
-              <p className="font-display text-xs font-bold uppercase tracking-wide text-white sm:text-lg">
-                {hero.eyebrow}
-              </p>
-
-              <h1 className="mt-1 font-display text-2xl font-extrabold uppercase leading-tight text-white min-[400px]:text-3xl sm:text-5xl">
-                {hero.title}
-              </h1>
-
-              <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-white sm:text-sm">
-                {hero.description}
-              </p>
-
-              <Link
-                href="/solicitar-cita"
-                className="mt-4 inline-flex items-center gap-2 rounded-full border-2 border-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-white hover:text-accent sm:px-6"
-              >
-                <CalendarCheck size={16} aria-hidden />
-                {hero.primaryAction}
-              </Link>
-            </div>
-          </div>
+          <HeroBand />
         </HeroCarousel>
 
         {/* QUIÉNES SOMOS — image band, mission and vision */}
@@ -201,40 +177,7 @@ export default async function HomePage() {
         />
 
         {/* DONACIONES — rosa */}
-        <section className="mx-auto max-w-6xl px-6 pb-20 pt-20">
-          <div className="relative overflow-hidden rounded-3xl">
-            <Image
-              src={donation.image.src}
-              alt={donation.image.alt}
-              fill
-              sizes="(max-width: 1152px) 100vw, 1152px"
-              className="object-cover"
-            />
-
-            <div
-              className="absolute inset-0"
-              style={{ backgroundColor: `${COLORS.pink}d9` }}
-            />
-
-            <div className="relative px-8 py-16 text-center">
-              <h2 className="font-display text-4xl font-extrabold text-white">
-                {donation.title}
-              </h2>
-
-              <p className="mx-auto mt-4 max-w-lg leading-relaxed text-white/90">
-                {donation.description}
-              </p>
-
-              <Link
-                href="/donaciones"
-                className="mt-8 inline-flex items-center justify-center cursor-pointer rounded-full bg-white px-8 py-3.5 font-bold shadow-md transition hover:bg-white/95 hover:scale-105 active:scale-95"
-                style={{ color: COLORS.pink }}
-              >
-                {donation.action}
-              </Link>
-            </div>
-          </div>
-        </section>
+        <DonationCallout />
       </main>
 
       <PublicFooter />
