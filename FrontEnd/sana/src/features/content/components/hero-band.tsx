@@ -1,9 +1,12 @@
 import Link from "next/link";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, HeartHandshake } from "lucide-react";
 import { HOME_CONTENT } from "@/content/home";
 import { PINK_VEIL_CLASS } from "@/features/content/config/brand-veil";
 
 const { hero } = HOME_CONTENT;
+
+const ACTION_CLASS =
+  "inline-flex items-center justify-center gap-2 rounded-full border-2 border-white px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-white transition hover:bg-white hover:text-accent sm:px-6 sm:tracking-wider";
 
 /**
  * Renders the translucent pink band with the hero text over the carousel.
@@ -27,13 +30,17 @@ export default function HeroBand() {
           {hero.slogan}
         </p>
 
-        <Link
-          href="/solicitar-cita"
-          className="mt-4 inline-flex items-center gap-2 rounded-full border-2 border-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-white hover:text-accent sm:px-6"
-        >
-          <CalendarCheck size={16} aria-hidden />
-          {hero.primaryAction}
-        </Link>
+        <div className="mx-auto mt-4 grid max-w-xs gap-3 [grid-auto-rows:1fr] sm:flex sm:max-w-none sm:justify-center">
+          <Link href="/donaciones" className={ACTION_CLASS}>
+            <HeartHandshake size={16} className="shrink-0" aria-hidden />
+            {hero.donateAction}
+          </Link>
+
+          <Link href="/solicitar-cita" className={ACTION_CLASS}>
+            <CalendarCheck size={16} className="shrink-0" aria-hidden />
+            {hero.appointmentAction}
+          </Link>
+        </div>
       </div>
     </div>
   );

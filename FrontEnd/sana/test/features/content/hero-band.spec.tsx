@@ -27,4 +27,18 @@ describe("HeroBand", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Texto pendiente/i)).toBeNull();
   });
+
+  it("ofrece donar y solicitar atención psicológica con sus enlaces", () => {
+    render(<HeroBand />);
+
+    expect(
+      screen.getByRole("link", { name: "Quiero donar" }).getAttribute("href"),
+    ).toBe("/donaciones");
+    expect(
+      screen
+        .getByRole("link", { name: "Solicitar atención psicológica" })
+        .getAttribute("href"),
+    ).toBe("/solicitar-cita");
+    expect(screen.queryByText("Solicitar una cita")).toBeNull();
+  });
 });

@@ -13,8 +13,8 @@ export const HOME_CONTENT = {
     title:
       "Únete a quienes ayudan a transformar la vida de nuestra población vulnerable",
     slogan: "Seguimos generando tejido para la construcción social",
-    primaryAction: "Solicitar una cita",
-    secondaryAction: "Conoce la fundación",
+    donateAction: "Quiero donar",
+    appointmentAction: "Solicitar atención psicológica",
   },
 
   about: {
