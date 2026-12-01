@@ -159,6 +159,63 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
   const selectedPsychologist = detail.selection?.slot.psychologists.find(
     (psychologist) => psychologist.id === detail.selection?.psychologistId,
   );
+  let assignmentDescription =
+    "Busca una franja publicada o registra un horario extraordinario acordado con el paciente y el psicólogo.";
+  if (isReferralAppointment) {
+    assignmentDescription = `Selecciona una fecha y franja para ${appointment.psychologistName ?? "el psicólogo destino"}.`;
+  } else if (isPackageAppointment) {
+    assignmentDescription = `Esta sesión debe permanecer con ${appointment.psychologistName ?? "el psicólogo tratante"}.`;
+  }
+
+  let schedulePicker = (
+    <ExtraordinarySlotPicker
+      key={appointment.appId}
+      defaultDate={defaultDate}
+      psychologistOptions={detail.psychologistOptions}
+      restrictedPsychologistId={
+        hasFixedPsychologist ? appointment.psychologistId : undefined
+      }
+      restrictedPsychologistName={appointment.psychologistName}
+      restrictedPsychologistRole={
+        isPackageAppointment
+          ? "Psicólogo tratante"
+          : "Psicólogo de la remisión"
+      }
+      selection={detail.selection}
+      onSelect={detail.setSelection}
+      disabled={detail.isWorking}
+    />
+  );
+  if (slotMode === "published") {
+    schedulePicker = (
+      <SlotPicker
+        key={`${appointment.appId}-${detail.availabilityReloadKey}`}
+        defaultDate={defaultDate}
+        selection={detail.selection}
+        onSelect={detail.setSelection}
+        streakByPsychologistId={streakByPsychologistId}
+        disabled={detail.isWorking}
+        restrictedPsychologistId={
+          hasFixedPsychologist ? appointment.psychologistId : undefined
+        }
+        restrictedPsychologistName={
+          hasFixedPsychologist ? appointment.psychologistName : undefined
+        }
+        restrictedPsychologistSpeciality={
+          hasFixedPsychologist ? targetPsychologist?.speciality : undefined
+        }
+      />
+    );
+  }
+  if (hasFixedPsychologist && appointment.psychologistId === null) {
+    schedulePicker = (
+      <InlineMessage tone="error">
+        No se pudo identificar el psicólogo que debe atender esta solicitud. No
+        es posible asignar otro profesional.
+      </InlineMessage>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl">
       {backLink}
@@ -353,11 +410,7 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
               {assignmentHeading}
             </h2>
             <p className="mt-1 text-sm text-text-muted">
-              {isReferralAppointment
-                ? `Selecciona una fecha y franja para ${appointment.psychologistName ?? "el psicólogo destino"}.`
-                : isPackageAppointment
-                  ? `Esta sesión debe permanecer con ${appointment.psychologistName ?? "el psicólogo tratante"}.`
-                  : "Busca una franja publicada o registra un horario extraordinario acordado con el paciente y el psicólogo."}
+              {assignmentDescription}
             </p>
 
             <div className="mt-4">
@@ -391,11 +444,8 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
                   </InlineMessage>
                 </div>
               )}
-              <div
-                role="group"
-                aria-label="Tipo de horario"
-                className="mb-4 flex flex-wrap gap-2"
-              >
+              <fieldset className="mb-4 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+                <legend className="sr-only">Tipo de horario</legend>
                 <Button
                   variant={slotMode === "published" ? "brand-primary" : "secondary"}
                   onClick={() => {
@@ -418,54 +468,9 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
                 >
                   Horario extraordinario
                 </Button>
-              </div>
+              </fieldset>
 
-              {hasFixedPsychologist && appointment.psychologistId === null ? (
-                <InlineMessage tone="error">
-                  No se pudo identificar el psicólogo que debe atender esta
-                  solicitud. No es posible asignar otro profesional.
-                </InlineMessage>
-              ) : slotMode === "published" ? (
-                <SlotPicker
-                  key={`${appointment.appId}-${detail.availabilityReloadKey}`}
-                  defaultDate={defaultDate}
-                  selection={detail.selection}
-                  onSelect={detail.setSelection}
-                  streakByPsychologistId={streakByPsychologistId}
-                  disabled={detail.isWorking}
-                  restrictedPsychologistId={
-                    hasFixedPsychologist
-                      ? appointment.psychologistId
-                      : undefined
-                  }
-                  restrictedPsychologistName={
-                    hasFixedPsychologist ? appointment.psychologistName : undefined
-                  }
-                  restrictedPsychologistSpeciality={
-                    hasFixedPsychologist ? targetPsychologist?.speciality : undefined
-                  }
-                />
-              ) : (
-                <ExtraordinarySlotPicker
-                  key={appointment.appId}
-                  defaultDate={defaultDate}
-                  psychologistOptions={detail.psychologistOptions}
-                  restrictedPsychologistId={
-                    hasFixedPsychologist
-                      ? appointment.psychologistId
-                      : undefined
-                  }
-                  restrictedPsychologistName={appointment.psychologistName}
-                  restrictedPsychologistRole={
-                    isPackageAppointment
-                      ? "Psicólogo tratante"
-                      : "Psicólogo de la remisión"
-                  }
-                  selection={detail.selection}
-                  onSelect={detail.setSelection}
-                  disabled={detail.isWorking}
-                />
-              )}
+              {schedulePicker}
             </div>
 
             {detail.selection && (

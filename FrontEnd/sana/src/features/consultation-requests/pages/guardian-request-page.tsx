@@ -22,6 +22,7 @@ import EvaluationAppointmentSection from "../components/evaluation-appointment-s
 import ResidenceFields from "../components/residence-fields";
 import ValidatedSelectField from "../components/validated-select-field";
 import { useConsultationRequestForm } from "../hooks/use-consultation-request-form";
+import { getRequestSubmitLabel } from "../lib/request-submit-label";
 import { scrollToFirstError } from "../lib/scroll-to-first-error";
 import {
   validateFullName,
@@ -138,6 +139,18 @@ function getStep1Failed(values: RequestFormValues): string[] {
   return checks.filter(([, error]) => error).map(([label]) => label);
 }
 
+function getStepSummary(
+  step: 1 | 2,
+  step1Attempted: boolean,
+  values: RequestFormValues,
+  errorSummary: string[],
+): string[] {
+  if (step !== 1 || !step1Attempted) return errorSummary;
+
+  const step1Failed = getStep1Failed(values);
+  return step1Failed.length > 0 ? step1Failed : errorSummary;
+}
+
 /**
  * Renders the guardian request form for a dependent.
  * @returns The guardian request page.
@@ -176,9 +189,12 @@ export default function GuardianRequestPage() {
     send,
   } = useConsultationRequestForm("dependent");
 
-  const step1Failed = step1Attempted ? getStep1Failed(values) : [];
-  const summary =
-    step === 1 && step1Failed.length > 0 ? step1Failed : errorSummary;
+  const summary = getStepSummary(step, step1Attempted, values, errorSummary);
+  const submitButtonLabel = getRequestSubmitLabel(
+    isSaving,
+    canRequestWithoutSlot,
+    guardianForm.submit,
+  );
 
   /**
    * Validates the first step and advances when all its fields are valid.
@@ -643,11 +659,7 @@ export default function GuardianRequestPage() {
                   onClick={handleSend}
                   disabled={isSaving || isAvailabilityLoading}
                 >
-                  {isSaving
-                    ? "Enviando…"
-                    : canRequestWithoutSlot
-                      ? "Solicitar cita pendiente por confirmar"
-                      : guardianForm.submit}
+                  {submitButtonLabel}
                 </Button>
               </>
             )}

@@ -17,6 +17,7 @@ import DataPolicyConsent from "../components/data-policy-consent";
 import EvaluationAppointmentSection from "../components/evaluation-appointment-section";
 import ResidenceFields from "../components/residence-fields";
 import { useConsultationRequestForm } from "../hooks/use-consultation-request-form";
+import { getRequestSubmitLabel } from "../lib/request-submit-label";
 import type { CardType, Gender } from "../types/consultation-request-types";
 
 /**
@@ -69,6 +70,11 @@ export default function SelfRequestPage() {
     canRequestWithoutSlot,
     send,
   } = useConsultationRequestForm("self");
+  const submitButtonLabel = getRequestSubmitLabel(
+    isSaving,
+    canRequestWithoutSlot,
+    selfForm.submit,
+  );
 
   return (
     <div className="flex min-h-full flex-col">
@@ -397,11 +403,7 @@ export default function SelfRequestPage() {
             </Link>
 
             <Button onClick={send} disabled={isSaving || isAvailabilityLoading}>
-              {isSaving
-                ? "Enviando…"
-                : canRequestWithoutSlot
-                  ? "Solicitar cita pendiente por confirmar"
-                  : selfForm.submit}
+              {submitButtonLabel}
             </Button>
           </div>
         </div>

@@ -12,6 +12,7 @@ import DependentPersonFields from "@/features/consultation-requests/components/d
 import ConsultantSlotPicker from "@/features/consultation-requests/components/consultant-slot-picker";
 import ValidatedSelectField from "@/features/consultation-requests/components/validated-select-field";
 import { ACCOUNT_DEPENDENT_REQUEST_CONSENT } from "@/content/legal";
+import { getRequestSubmitLabel } from "@/features/consultation-requests/lib/request-submit-label";
 import type { OwnProfile, MyDependent } from "../types/my-account-types";
 import {
   useDependentAppointmentRequest,
@@ -69,6 +70,11 @@ export default function NewDependentRequestDialog({
     onCreated,
   );
   const selectedDependent = request.selectedDependent;
+  const submitButtonLabel = getRequestSubmitLabel(
+    request.isSaving,
+    request.canRequestWithoutSlot,
+    "Enviar solicitud",
+  );
 
   return (
     <Modal
@@ -114,11 +120,7 @@ export default function NewDependentRequestDialog({
                     Boolean(request.availabilityError)))
               }
             >
-              {request.isSaving
-                ? "Enviando…"
-                : request.canRequestWithoutSlot
-                  ? "Solicitar cita pendiente por confirmar"
-                  : "Enviar solicitud"}
+              {submitButtonLabel}
             </Button>
           )}
         </>

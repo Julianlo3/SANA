@@ -204,12 +204,15 @@ export default function MyCarePackagesSection() {
     if (isBookingOpen) {
       bookingButtonLabel = "Cerrar calendario";
     }
-    const bookingNoticeText = (isPending: boolean) =>
-      isPending
-        ? "Tu solicitud quedó pendiente de confirmación. Secretaría coordinará contigo el horario."
-        : canBookFollowUp
-          ? "Tu valoración de continuidad quedó agendada con el psicólogo tratante."
-          : "Tu cita del paquete fue registrada.";
+    const bookingNoticeText = (isPending: boolean) => {
+      if (isPending) {
+        return "Tu solicitud quedó pendiente de confirmación. Secretaría coordinará contigo el horario.";
+      }
+      if (canBookFollowUp) {
+        return "Tu valoración de continuidad quedó agendada con el psicólogo tratante.";
+      }
+      return "Tu cita del paquete fue registrada.";
+    };
 
     return (
       <article

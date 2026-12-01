@@ -119,6 +119,21 @@ export function getDependentBlockingMessage(
   );
 }
 
+function hasRequestValidationErrors(
+  hasFieldErrors: boolean,
+  canSelectFirstSlot: boolean,
+  canRequestWithoutSlot: boolean,
+  hasSelectedSlot: boolean,
+  hasAvailableSelectedSlot: boolean,
+): boolean {
+  return (
+    hasFieldErrors ||
+    (canSelectFirstSlot &&
+      !canRequestWithoutSlot &&
+      (!hasSelectedSlot || !hasAvailableSelectedSlot))
+  );
+}
+
 /** Manages dependent registration, eligibility, and valuation requests. */
 export function useDependentAppointmentRequest(
   profile: OwnProfile | null,
@@ -324,15 +339,20 @@ export function useDependentAppointmentRequest(
       );
       return;
     }
+    if (blockedMessage) {
+      setSubmitError(blockedMessage);
+      return;
+    }
+    if (appointmentMode === "") return;
     if (
-      blockedMessage ||
-      Object.values(requestErrors).some(Boolean) ||
-      appointmentMode === "" ||
-      (selectedDependent.eligibility.canSelectFirstSlot &&
-        !canRequestWithoutSlot &&
-        (!selectedSlot || !hasAvailableSelectedSlot))
+      hasRequestValidationErrors(
+        Object.values(requestErrors).some(Boolean),
+        selectedDependent.eligibility.canSelectFirstSlot,
+        canRequestWithoutSlot,
+        selectedSlot !== null,
+        hasAvailableSelectedSlot,
+      )
     ) {
-      if (blockedMessage) setSubmitError(blockedMessage);
       return;
     }
 

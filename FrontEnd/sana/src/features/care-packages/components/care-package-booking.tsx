@@ -227,11 +227,13 @@ export default function CarePackageBooking({
     bookingButtonLabel = "Agendar valoración de continuidad";
   }
   if (canRequestWithoutSlot) {
-    bookingButtonLabel = hasPendingSession
-      ? "Solicitud pendiente existente"
-      : followUpValuation
-        ? "Solicitar valoración pendiente por confirmar"
-        : "Solicitar sesión pendiente por confirmar";
+    if (hasPendingSession) {
+      bookingButtonLabel = "Solicitud pendiente existente";
+    } else if (followUpValuation) {
+      bookingButtonLabel = "Solicitar valoración pendiente por confirmar";
+    } else {
+      bookingButtonLabel = "Solicitar sesión pendiente por confirmar";
+    }
   }
   if (isBooking) {
     bookingButtonLabel = "Enviando…";
