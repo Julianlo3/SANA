@@ -40,7 +40,8 @@ exclusiones por defecto.
 
 El workflow `.github/workflows/postman-tests.yml` levanta un contenedor efímero
 de **PostgreSQL 18** (`postgres:18-alpine`), inicializa el esquema
-`DataBase/init-scripts/01-schema-neon-new.sql` y la semilla sintética
+`DataBase/init-scripts/01-schema.sql`, los catálogos/políticas base
+`DataBase/init-scripts/02-inserts.sql` y la semilla sintética
 `DataBase/seeds/seed-test-battery.sql`, inicia el backend compilado de NestJS
 con integraciones externas deshabilitadas (`ENABLE_EMAIL=false`,
 `ENABLE_GOOGLE_CALENDAR=false`, `ENABLE_WHATSAPP=false`) y ejecuta la colección

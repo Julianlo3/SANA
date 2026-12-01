@@ -2,7 +2,7 @@
 -- SANA - Batería de Datos Artificiales para Pruebas Integrales de Flujos
 -- =============================================================================
 -- Compatible 100% con el esquema de producción:
---   DataBase/init-scripts/01-schema-neon-new.sql
+--   DataBase/init-scripts/01-schema.sql
 --
 -- Objetivo:
 --   Poblar las 29 tablas del esquema con datos sintéticos coherentes con el
@@ -46,7 +46,7 @@
 --
 -- PRECAUCIÓN:
 --   Ejecutar únicamente sobre una base de datos de PRUEBAS/STAGING inicializada
---   con 01-schema-neon-new.sql. NO ejecutar sobre datos reales de producción.
+--   con 01-schema.sql (y opcionalmente 02-inserts.sql). NO ejecutar sobre datos reales de producción.
 -- =============================================================================
 
 BEGIN;
@@ -122,7 +122,7 @@ SET pmet_is_active = EXCLUDED.pmet_is_active,
 -- =============================================================================
 -- Garantiza existencia de versiones históricas (1.0) y vigentes (2.0 donde
 -- aplica) con pd_effective_from estrictamente ordenado. Compatible tanto con
--- una BD vacía como con una donde ya se corrió 02-inserts / 06-legal-v1-texts.
+-- una BD vacía como con una donde ya se corrió 02-inserts.sql.
 
 INSERT INTO public.policy_documents (pd_type, pd_version, pd_content, pd_effective_from)
 VALUES

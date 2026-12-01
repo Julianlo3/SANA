@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "0c7b57b4-0e31-4ad9-9f5e-7fcf90da438c",
     "name": "SANA Backend API — Batería Integral de Pruebas",
-    "description": "Colección integral de pruebas E2E para la API NestJS de SANA alineada con DataBase/init-scripts/01-schema-neon-new.sql y DataBase/seeds/seed-test-battery.sql.\n\nOrganizada por flujo funcional (00 a 11) + Matriz de Seguridad RBAC (12), con scripts automáticos de fechas futuras seguras, encadenamiento de IDs y aserciones pm.test().\n\nImporta junto a esta colección el entorno SANA.postman_environment.json y consulta BackEnd/backendsana/postman/README.md para la guía de tokens por rol.",
+    "description": "Colección integral de pruebas E2E para la API NestJS de SANA alineada con DataBase/init-scripts/01-schema.sql, DataBase/init-scripts/02-inserts.sql y DataBase/seeds/seed-test-battery.sql.\n\nOrganizada por flujo funcional (00 a 11) + Matriz de Seguridad RBAC (12), con scripts automáticos de fechas futuras seguras, encadenamiento de IDs y aserciones pm.test().\n\nImporta junto a esta colección el entorno SANA.postman_environment.json y consulta BackEnd/backendsana/postman/README.md para la guía de tokens por rol.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [

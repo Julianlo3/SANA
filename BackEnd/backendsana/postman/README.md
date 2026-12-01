@@ -12,7 +12,7 @@ Esta carpeta contiene la batería integral de pruebas E2E para validar todos los
 ## Preparación paso a paso
 
 ### 1. Cargar los datos sintéticos en la base de pruebas
-Ejecuta primero el esquema [01-schema-neon-new.sql](../../../DataBase/init-scripts/01-schema-neon-new.sql) (si la BD es nueva) y luego el seed de pruebas:
+Ejecuta primero el esquema [01-schema.sql](../../../DataBase/init-scripts/01-schema.sql) y las inserciones iniciales [02-inserts.sql](../../../DataBase/init-scripts/02-inserts.sql) (si la BD es nueva) y luego el seed de pruebas:
 
 ```powershell
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "DataBase/seeds/seed-test-battery.sql"

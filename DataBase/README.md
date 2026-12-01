@@ -13,8 +13,8 @@ crear el contenedor.
 ├── .gitignore
 ├── README.md
 └── init-scripts/
-    ├── 01-schema.sql     # tablas, constraints y comentarios (pgModeler)
-    └── 02-inserts.sql    # catálogos y datos iniciales
+    ├── 01-schema.sql     # esquema unificado (DDL completo: tablas, constraints, índices, funciones y triggers)
+    └── 02-inserts.sql    # catálogos base (rol, relationship) y documentos legales vigentes
 ```
 
 ## Requisitos

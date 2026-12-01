@@ -13,7 +13,8 @@ on:
       - main
     paths:
       - BackEnd/backendsana/**
-      - DataBase/init-scripts/01-schema-neon-new.sql
+      - DataBase/init-scripts/01-schema.sql
+      - DataBase/init-scripts/02-inserts.sql
       - DataBase/seeds/seed-test-battery.sql
       - .github/workflows/postman-tests.yml
 
@@ -112,7 +113,11 @@ jobs:
 
           psql -h 127.0.0.1 -p 5432 -U postgres -d DB_SANA_TEST \
             -v ON_ERROR_STOP=1 \
-            -f DataBase/init-scripts/01-schema-neon-new.sql
+            -f DataBase/init-scripts/01-schema.sql
+
+          psql -h 127.0.0.1 -p 5432 -U postgres -d DB_SANA_TEST \
+            -v ON_ERROR_STOP=1 \
+            -f DataBase/init-scripts/02-inserts.sql
 
           psql -h 127.0.0.1 -p 5432 -U postgres -d DB_SANA_TEST \
             -v ON_ERROR_STOP=1 \
@@ -292,7 +297,7 @@ jobs:
           const lines = [
             `## ${statusIcon} Postman E2E Tests — SANA Backend`,
             '',
-            '> Ejecutado contra una instancia efímera de **PostgreSQL 18** (`01-schema-neon-new.sql` + `seed-test-battery.sql`). La base de datos real/Neon no fue modificada.',
+            '> Ejecutado contra una instancia efímera de **PostgreSQL 18** (`01-schema.sql` + `02-inserts.sql` + `seed-test-battery.sql`). La base de datos real/Neon no fue modificada.',
             '',
             '| Métrica | Valor |',
             '| --- | --- |',
