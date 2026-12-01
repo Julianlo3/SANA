@@ -8,6 +8,11 @@ on:
         type: boolean
         required: false
         default: true
+      ref_date:
+        description: Fecha de referencia opcional para el seed en America/Bogota (YYYY-MM-DD; vacío = hoy)
+        type: string
+        required: false
+        default: ''
   pull_request:
     branches:
       - main
@@ -16,6 +21,7 @@ on:
       - DataBase/init-scripts/01-schema.sql
       - DataBase/init-scripts/02-inserts.sql
       - DataBase/seeds/seed-test-battery.sql
+      - DataBase/scripts/reset-test-battery.js
       - .github/workflows/postman-tests.yml
 
 permissions:
@@ -101,28 +107,6 @@ jobs:
           cache: npm
           cache-dependency-path: BackEnd/backendsana/package-lock.json
 
-      - name: Initialize ephemeral PostgreSQL schema and test seed
-        if: steps.check-secrets.outputs.configured == 'true'
-        env:
-          PGPASSWORD: sana_ci_test_password
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq postgresql-client
-          fi
-
-          psql -h 127.0.0.1 -p 5432 -U postgres -d DB_SANA_TEST \
-            -v ON_ERROR_STOP=1 \
-            -f DataBase/init-scripts/01-schema.sql
-
-          psql -h 127.0.0.1 -p 5432 -U postgres -d DB_SANA_TEST \
-            -v ON_ERROR_STOP=1 \
-            -f DataBase/init-scripts/02-inserts.sql
-
-          psql -h 127.0.0.1 -p 5432 -U postgres -d DB_SANA_TEST \
-            -v ON_ERROR_STOP=1 \
-            -f DataBase/seeds/seed-test-battery.sql
-
       - name: Install backend dependencies and build
         if: steps.check-secrets.outputs.configured == 'true'
         working-directory: BackEnd/backendsana
@@ -130,10 +114,28 @@ jobs:
           npm ci --ignore-scripts
           npm run build
 
+      - name: Initialize ephemeral PostgreSQL schema and test seed
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          DATABASE_HOST: 127.0.0.1
+          DATABASE_PORT: 5432
+          DATABASE_USERNAME: postgres
+          DATABASE_PASSWORD: sana_ci_test_password
+          DATABASE_NAME: DB_SANA_TEST
+          DATABASE_SSL: "false"
+          REF_DATE: ${{ inputs.ref_date }}
+        run: |
+          args=(--yes --with-schema)
+          if [ -n "$REF_DATE" ]; then
+            args+=(--ref-date "$REF_DATE")
+          fi
+          node DataBase/scripts/reset-test-battery.js "${args[@]}"
+
       - name: Start SANA backend against ephemeral database
         if: steps.check-secrets.outputs.configured == 'true'
         working-directory: BackEnd/backendsana
         env:
+          TZ: America/Bogota
           NODE_ENV: test
           PORT: 3000
           CORS_ORIGIN: http://localhost:5173
