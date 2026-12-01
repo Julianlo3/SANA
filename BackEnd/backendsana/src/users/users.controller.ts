@@ -114,8 +114,12 @@ export class UsersController {
   @ApiOperation({ summary: 'Update a user' })
   @ApiParam({ name: 'id', description: 'Person identifier.', type: Number })
   /** Updates the administrator-managed fields of a user. */
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
-    return this.usersService.update(id, dto);
+  update(
+    @Req() request: Request & { user: AuthenticatedUser },
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateUserDto,
+  ) {
+    return this.usersService.update(id, dto, request.user.personId);
   }
 
   @Patch(':id/status')

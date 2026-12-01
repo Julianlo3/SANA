@@ -92,8 +92,8 @@ describe('UsersController', () => {
     service.updateStatus.mockResolvedValue({ id: 7, status: 'inactive' });
     service.remove.mockResolvedValue(undefined);
 
-    await controller.update(7, { fullName: 'New name' } as never);
-    expect(service.update).toHaveBeenCalledWith(7, { fullName: 'New name' });
+    await controller.update(adminRequest as never, 7, { fullName: 'New name' } as never);
+    expect(service.update).toHaveBeenCalledWith(7, { fullName: 'New name' }, 42);
 
     await controller.updateStatus(adminRequest as never, 7, {
       status: 'inactive',
