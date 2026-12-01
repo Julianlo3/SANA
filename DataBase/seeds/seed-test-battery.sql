@@ -488,14 +488,16 @@ VALUES
     (1, 1190001001, 'Samuel Esteban López Quintero',   pg_temp.seed_age(10, 45), 'M'),
     (2, 1190001002, 'Valeria Sofía Martínez Ramírez',  pg_temp.seed_age(12, 70), 'F'),
     (3, 1190001003, 'Matías Alejandro Sánchez Rojas',  pg_temp.seed_age(8, 120), 'M'),
-    (4, 1190001004, 'Salomé Valentina Fierro Pérez',   pg_temp.seed_age(14, 25), 'F');
+    (4, 1190001004, 'Salomé Valentina Fierro Pérez',   pg_temp.seed_age(14, 25), 'F'),
+    (5, 1190001005, 'Tomás Felipe López Quintero',     pg_temp.seed_age(7, 60),  'M');
 
 INSERT INTO public.requester_dependent (req_id, dep_id, rel_id, rd_assigned_at)
 VALUES
     (13, 1, 1, pg_temp.seed_now() - interval '25 days'), -- madre
     (15, 2, 4, pg_temp.seed_now() - interval '48 days'), -- abuelo/a
     (18, 3, 2, pg_temp.seed_now() - interval '10 days'), -- padre
-    (21, 4, 3, pg_temp.seed_now() - interval '12 days'); -- tio/a
+    (21, 4, 3, pg_temp.seed_now() - interval '12 days'), -- tio/a
+    (13, 5, 1, pg_temp.seed_now() - interval '15 days'); -- madre (menor con inasistencia previa, priorCount=1)
 
 -- =============================================================================
 -- 5. DISPONIBILIDAD DE PSICÓLOGOS (schedule_recurring_blocks, schedule)
@@ -562,7 +564,9 @@ FROM (
     VALUES
         (4, 5, (pg_temp.seed_date() - 1), TIME '08:00:00', TIME '12:00:00'), -- respaldo cita ayer (app 6)
         (5, 6, (pg_temp.seed_date() - 2), TIME '09:00:00', TIME '12:00:00'), -- respaldo cita anteayer (app 21)
-        (6, 7, (pg_temp.seed_date() - 1), TIME '08:00:00', TIME '12:00:00')  -- respaldo cita ayer (app 33)
+        (6, 7, (pg_temp.seed_date() - 1), TIME '08:00:00', TIME '12:00:00'), -- respaldo cita ayer (app 33)
+        (8, 5, (pg_temp.seed_date() - 1), TIME '14:00:00', TIME '18:00:00'), -- respaldo cita ayer tarde (app 42)
+        (9, 7, (pg_temp.seed_date() - 1), TIME '14:00:00', TIME '18:00:00')  -- respaldo cita ayer tarde (app 43)
 ) AS v(sch_id, psy_id, sch_date, sch_start_time, sch_end_time)
 WHERE EXTRACT(ISODOW FROM v.sch_date) IN (6, 7);
 
@@ -800,6 +804,36 @@ VALUES
         'Manejo de estrés laboral y prevención de desgaste profesional.',
         NULL, pg_temp.seed_now() - interval '4 days', 60, NULL, 'valoracion', 'gcal_evt_sana_0041',
         NULL, NULL, NULL
+    ),
+    -- App 42: Per 19 — Valoración CONFIRMADA en el pasado reciente (ayer 15:00 Bogotá) con Psy 5
+    --         Lista para probar transición a 'realizada' (PATCH /appointments/42/complete, now >= app_date).
+    (
+        42, 5, 2, 19, 19, NULL,
+        (((pg_temp.seed_date() - 1)::timestamp + TIME '15:00:00') AT TIME ZONE 'America/Bogota'),
+        'confirmada', 'virtual',
+        'Seguimiento de herramientas de manejo de ansiedad académica en nueva etapa.',
+        NULL, pg_temp.seed_now() - interval '5 days', 40, NULL, 'valoracion', 'gcal_evt_sana_0042',
+        NULL, NULL, NULL
+    ),
+    -- App 43: Per 21 — Valoración CONFIRMADA en el pasado reciente (ayer 15:00 Bogotá) con Psy 7
+    --         Lista para probar inasistencia (PATCH /appointments/43/no-show o /status, now >= app_date + 20 min).
+    (
+        43, 7, 2, 21, 21, NULL,
+        (((pg_temp.seed_date() - 1)::timestamp + TIME '15:00:00') AT TIME ZONE 'America/Bogota'),
+        'confirmada', 'presencial',
+        'Orientación personal sobre sobrecarga familiar y acompañamiento escolar.',
+        NULL, pg_temp.seed_now() - interval '5 days', 40, NULL, 'valoracion', 'gcal_evt_sana_0043',
+        NULL, NULL, NULL
+    ),
+    -- App 44: Dep 5 (hijo menor de Per 13) — Valoración pasada en estado 'no_asistio' (priorCount = 1, sin paquete)
+    --         Permite probar SECRETARY_ASSIGNMENT_REQUIRED al intentar elegir franja en 2da valoración de dependiente.
+    (
+        44, 5, 2, 13, NULL, 5,
+        (((pg_temp.seed_date() - 3)::timestamp + TIME '11:00:00') AT TIME ZONE 'America/Bogota'),
+        'no_asistio', 'presencial',
+        'Valoración inicial infantil por dificultad de adaptación al cambio de grado escolar.',
+        NULL, pg_temp.seed_now() - interval '9 days', 40, NULL, 'valoracion', NULL,
+        NULL, NULL, NULL
     );
 
 -- =============================================================================
@@ -1027,7 +1061,10 @@ VALUES
     (7, 33, NULL, 7, 2, pg_temp.seed_now() - interval '8 days',  NULL),
     (8, 39, NULL, 6, 2, pg_temp.seed_now() - interval '17 days', NULL),
     (9, 40, NULL, 7, 2, pg_temp.seed_now() - interval '11 days', 'Asignación provisional de remisión a Terapia Familiar.'),
-    (10, 41, NULL, 6, 2, pg_temp.seed_now() - interval '4 days', 'Asignación de cita personal gestionada por otra asistente administrativa.');
+    (10, 41, NULL, 6, 2, pg_temp.seed_now() - interval '4 days', 'Asignación de cita personal gestionada por otra asistente administrativa.'),
+    (11, 42, NULL, 5, 2, pg_temp.seed_now() - interval '5 days', 'Asignación de valoración virtual para prueba de cierre como realizada.'),
+    (12, 43, NULL, 7, 2, pg_temp.seed_now() - interval '5 days', 'Asignación de valoración presencial para prueba de registro de inasistencia.'),
+    (13, 44, NULL, 5, 2, pg_temp.seed_now() - interval '9 days', 'Asignación de valoración infantil con inasistencia previa registrada.');
 
 -- =============================================================================
 -- 10. OCUPACIÓN DE AGENDA (schedule_occupancy)
