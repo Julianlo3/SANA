@@ -1,0 +1,11 @@
+{
+  "_comment": "Copia este archivo como test-battery-emails.local.json (ignorado por git) para re-aplicar tus correos reales de Auth0 automaticamente tras cada reset.",
+  "1": "tu.admin@gmail.com",
+  "2": "tu.secretaria@gmail.com",
+  "4": "tu.marketing@gmail.com",
+  "5": "tu.psicologo1@gmail.com",
+  "6": "tu.psicologo2@gmail.com",
+  "7": "tu.psicologo3@gmail.com",
+  "13": "tu.consultante1@gmail.com",
+  "14": "tu.consultante2@gmail.com"
+}

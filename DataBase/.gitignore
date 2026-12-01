@@ -1,3 +1,4 @@
 .env
 *.log
 pgdata/
+scripts/test-battery-emails.local.json
