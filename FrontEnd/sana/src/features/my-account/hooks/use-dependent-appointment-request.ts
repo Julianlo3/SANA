@@ -134,6 +134,13 @@ function hasRequestValidationErrors(
   );
 }
 
+function selectedSlotHasExpired(
+  slot: ConsultantAvailabilitySlot | null,
+): boolean {
+  if (!slot) return false;
+  return Date.parse(buildSlotDateTime(slot.date, slot.startTime)) <= Date.now();
+}
+
 /** Manages dependent registration, eligibility, and valuation requests. */
 export function useDependentAppointmentRequest(
   profile: OwnProfile | null,
@@ -356,11 +363,7 @@ export function useDependentAppointmentRequest(
       return;
     }
 
-    if (
-      selectedSlot &&
-      Date.parse(buildSlotDateTime(selectedSlot.date, selectedSlot.startTime)) <=
-        Date.now()
-    ) {
+    if (selectedSlotHasExpired(selectedSlot)) {
       setSelectedSlot(null);
       return;
     }

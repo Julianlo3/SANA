@@ -243,8 +243,7 @@ export function useAppointmentDetail(appointmentId: number) {
   /** Confirms a pending request directly after an extraordinary slot was agreed. */
   const confirmExtraordinary = useCallback(async () => {
     if (
-      !appointment ||
-      appointment.appState !== "pendiente" ||
+      appointment?.appState !== "pendiente" ||
       !selection?.allowExtraordinarySlot
     ) {
       return;
