@@ -110,10 +110,15 @@ export default function NewDependentRequestDialog({
                 !selectedDependent ||
                 Boolean(request.blockingMessage) ||
                 (selectedDependent?.eligibility.canSelectFirstSlot === true &&
-                  request.isAvailabilityLoading)
+                  (request.isAvailabilityLoading ||
+                    Boolean(request.availabilityError)))
               }
             >
-              {request.isSaving ? "Enviando…" : "Enviar solicitud"}
+              {request.isSaving
+                ? "Enviando…"
+                : request.canRequestWithoutSlot
+                  ? "Solicitar cita pendiente por confirmar"
+                  : "Enviar solicitud"}
             </Button>
           )}
         </>
@@ -426,6 +431,12 @@ function InitialDependentValuationForm({
         <InlineMessage tone="info">
           Esta solicitud quedará pendiente para que secretaría coordine el
           horario contigo.
+        </InlineMessage>
+      )}
+      {request.canRequestWithoutSlot && (
+        <InlineMessage tone="info">
+          No hay horarios disponibles para la primera valoración. Puedes dejar
+          la solicitud pendiente y secretaría coordinará contigo.
         </InlineMessage>
       )}
       {!profileIsLoading && request.missingProfileData.length > 0 && (

@@ -39,6 +39,42 @@ function messageFrom(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
 }
 
+function actionMessageFrom(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError)) return fallback;
+
+  const messages: Record<string, string> = {
+    PACKAGE_PSYCHOLOGIST_MISMATCH:
+      "Las citas de paquete solo pueden asignarse al psicólogo tratante.",
+    INVALID_APPOINTMENT_DATE:
+      "La fecha seleccionada debe ser válida y futura. Elige otra fecha y hora.",
+    SCHEDULE_SLOT_TAKEN:
+      "Ese horario acaba de ocuparse o se cruza con otra cita. Elige otra franja.",
+  };
+  return messages[error.code ?? ""] ?? error.message;
+}
+
+function psychologistSelectionError(
+  appointment: Appointment,
+  psychologistId: number,
+): string | null {
+  const isReferral =
+    appointment.appState === "remitida" ||
+    appointment.referredFromAppId != null;
+  const isPackage = appointment.carePackageId != null;
+  if (!isReferral && !isPackage) return null;
+
+  if (appointment.psychologistId === null) {
+    return isPackage
+      ? "No se identificó el psicólogo tratante del paquete. No es posible asignar otro profesional."
+      : "No se identificó el psicólogo de la remisión. No es posible asignar otro profesional.";
+  }
+  if (psychologistId === appointment.psychologistId) return null;
+
+  return isPackage
+    ? "Esta sesión debe permanecer con el psicólogo tratante del paquete."
+    : "Esta valoración fue remitida a un psicólogo específico. Debes seleccionarlo en el calendario para mantener la remisión.";
+}
+
 /**
  * Loads an appointment and exposes its assignment, confirmation, discard, and cancellation actions.
  * Also provides active psychologist options with their clinical specializations.
@@ -61,6 +97,7 @@ export function useAppointmentDetail(appointmentId: number) {
   const [isWorking, setIsWorking] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [availabilityReloadKey, setAvailabilityReloadKey] = useState(0);
 
   const [selection, setSelection] = useState<SlotSelection | null>(null);
   const [selectedMode, setSelectedMode] = useState<AppointmentMode | null>(null);
@@ -150,8 +187,18 @@ export function useAppointmentDetail(appointmentId: number) {
         setDiscardReason("");
         setIsCancelling(false);
       } catch (error: unknown) {
+        if (
+          error instanceof ApiError &&
+          error.code === "SCHEDULE_SLOT_TAKEN"
+        ) {
+          setSelection(null);
+          setAvailabilityReloadKey((key) => key + 1);
+        }
         setActionError(
-          messageFrom(error, "No pudimos completar la acción. Intenta de nuevo."),
+          actionMessageFrom(
+            error,
+            "No pudimos completar la acción. Intenta de nuevo.",
+          ),
         );
       } finally {
         setIsWorking(false);
@@ -164,16 +211,15 @@ export function useAppointmentDetail(appointmentId: number) {
   const assign = useCallback(async () => {
     if (!selection) return;
 
-    if (
-      (appointment?.appState === "remitida" ||
-        appointment?.referredFromAppId != null) &&
-      appointment.psychologistId !== null &&
-      selection.psychologistId !== appointment.psychologistId
-    ) {
-      setActionError(
-        "Esta valoración fue remitida a un psicólogo específico. Debes seleccionarlo en el calendario para mantener la remisión.",
+    if (appointment) {
+      const psychologistError = psychologistSelectionError(
+        appointment,
+        selection.psychologistId,
       );
-      return;
+      if (psychologistError) {
+        setActionError(psychologistError);
+        return;
+      }
     }
 
     await run(
@@ -186,10 +232,61 @@ export function useAppointmentDetail(appointmentId: number) {
           ),
           appDuration: selection.duration,
           appType: selectedMode ?? undefined,
+          ...(selection.allowExtraordinarySlot
+            ? { allowExtraordinarySlot: true }
+            : {}),
         }),
       "Solicitud asignada. Falta confirmar la cita.",
     );
   }, [appointment, appointmentId, run, selectedMode, selection]);
+
+  /** Confirms a pending request directly after an extraordinary slot was agreed. */
+  const confirmExtraordinary = useCallback(async () => {
+    if (
+      !appointment ||
+      appointment.appState !== "pendiente" ||
+      !selection?.allowExtraordinarySlot
+    ) {
+      return;
+    }
+
+    const psychologistError = psychologistSelectionError(
+      appointment,
+      selection.psychologistId,
+    );
+    if (psychologistError) {
+      setActionError(psychologistError);
+      return;
+    }
+    if (selectedMode !== appointment.appType) {
+      setActionError(
+        "La confirmación directa conserva la modalidad solicitada. Asigna primero si necesitas cambiarla.",
+      );
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Confirma que el horario ya fue acordado con el paciente y el psicólogo. ¿Confirmar la cita directamente?",
+      )
+    ) {
+      return;
+    }
+
+    await run(
+      () =>
+        confirmAppointment(appointment.appId, {
+          psyId: selection.psychologistId,
+          appDate: buildSlotDateTime(
+            selection.slot.date,
+            selection.slot.startTime,
+          ),
+          appDuration: selection.duration,
+          allowExtraordinarySlot: true,
+        }),
+      CONFIRM_NOTICE,
+    );
+  }, [appointment, run, selectedMode, selection]);
 
   /** Confirms the appointment using the exact interval previously assigned. */
   const confirm = useCallback(async () => {
@@ -293,6 +390,7 @@ export function useAppointmentDetail(appointmentId: number) {
     isWorking,
     actionError,
     notice,
+    availabilityReloadKey,
     selection,
     setSelection,
     selectedMode,
@@ -310,6 +408,7 @@ export function useAppointmentDetail(appointmentId: number) {
     stopCancelling,
     assign,
     confirm,
+    confirmExtraordinary,
     discard,
     cancel,
   };

@@ -6,6 +6,40 @@ import {
 import type { PsychologistCalendar } from "../../../src/features/schedule/types/psychologist-calendar-types";
 
 describe("summarizeDays", () => {
+  it("keeps availability when a free interval is exactly 40 minutes", () => {
+    const calendar: PsychologistCalendar = {
+      availability: [
+        {
+          id: 1,
+          date: "2026-07-14",
+          startTime: "09:00:00",
+          endTime: "09:40:00",
+          appointmentId: null,
+        },
+        {
+          id: 2,
+          date: "2026-07-15",
+          startTime: "09:00:00",
+          endTime: "09:39:00",
+          appointmentId: null,
+        },
+      ],
+      occupancy: [],
+      recurring: [],
+    };
+
+    const days = summarizeDays(
+      calendar,
+      new Date(2026, 6, 14),
+      new Date(2026, 6, 15),
+    );
+
+    expect(days.get("2026-07-14")?.free).toEqual([
+      { start: 540, end: 580 },
+    ]);
+    expect(days.get("2026-07-15")?.free).toEqual([]);
+  });
+
   it("expands recurring availability in range and merges overlapping blocks", () => {
     const calendar: PsychologistCalendar = {
       availability: [

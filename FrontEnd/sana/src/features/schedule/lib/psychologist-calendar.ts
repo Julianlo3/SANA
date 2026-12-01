@@ -7,8 +7,8 @@ import type {
 } from "../types/psychologist-calendar-types";
 import { recurringBlocksToEvents } from "./schedule-calendar";
 
-/** Minimum free interval required for a one-hour appointment. */
-const APPOINTMENT_MINUTES = 60;
+/** Minimum free interval required for an appointment. */
+const APPOINTMENT_MINUTES = 40;
 
 /**
  * Converts an HH:mm or HH:mm:ss value to minutes from midnight.

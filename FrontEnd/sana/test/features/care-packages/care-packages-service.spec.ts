@@ -160,7 +160,7 @@ describe("care package service", () => {
       "2026-11-17T13:00:00-05:00",
     );
     expect(firstUrl.searchParams.get("delayHours")).toBe("720");
-    expect(firstUrl.searchParams.get("duration")).toBe("60");
+    expect(firstUrl.searchParams.get("duration")).toBe("40");
     expect(httpClient.get).toHaveBeenCalledWith(
       `${ENDPOINTS.carePackageAvailability(12)}?${firstUrl.searchParams.toString()}`,
       undefined,
@@ -195,6 +195,7 @@ describe("care package service", () => {
       ENDPOINTS.carePackageFollowUpValuationAvailability(31),
     );
     expect(requestUrl).toContain("delayHours=720");
+    expect(requestUrl).toContain("duration=40");
     expect(httpClient.get).toHaveBeenCalledWith(requestUrl, signal);
   });
 

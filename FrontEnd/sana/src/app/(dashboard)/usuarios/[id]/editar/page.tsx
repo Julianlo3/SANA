@@ -18,8 +18,13 @@ export default async function EditUser({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAdministrator();
+  const currentUser = await requireAdministrator();
   const { id } = await params;
 
-  return <UserEditPage userId={Number(id)} />;
+  return (
+    <UserEditPage
+      userId={Number(id)}
+      actorPersonId={currentUser.personId}
+    />
+  );
 }

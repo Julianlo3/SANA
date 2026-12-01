@@ -22,7 +22,7 @@ import type {
 /** Availability range shown by the package calendar, in hours. */
 const PACKAGE_AVAILABILITY_HOURS = 720;
 /** Duration of one care package session in minutes. */
-const PACKAGE_SESSION_DURATION_MINUTES = 60;
+const PACKAGE_SESSION_DURATION_MINUTES = 40;
 
 /**
  * Builds the shared 30-day availability query starting at the next Colombia hour.

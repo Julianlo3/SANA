@@ -44,6 +44,7 @@ export const ENDPOINTS = {
   appointmentConfirm: (id: number) => `/appointments/${id}/confirm`,
   appointmentDiscard: (id: number) => `/appointments/${id}/discard`,
   appointmentComplete: (id: number) => `/appointments/${id}/complete`,
+  appointmentNoShow: (id: number) => `/appointments/${id}/no-show`,
   appointmentStatus: (id: number) => `/appointments/${id}/status`,
   appointmentPsychologistHistory: (id: number) =>
     `/appointments/${id}/psychologist-history`,

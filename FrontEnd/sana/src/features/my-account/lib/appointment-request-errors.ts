@@ -29,6 +29,8 @@ export function appointmentRequestErrorMessage(
       "Debes aceptar el tratamiento de datos del dependiente para continuar.",
     SCHEDULE_SLOT_TAKEN:
       "Ese horario acaba de ser reservado. Selecciona otro horario disponible.",
+    AVAILABILITY_EXISTS:
+      "Ahora hay horarios disponibles. Actualizamos el calendario; selecciona una franja.",
     ACTIVE_CARE_PACKAGE_EXISTS:
       "Este paciente tiene un paquete activo. Agenda sus sesiones desde «Mis paquetes».",
     FOLLOW_UP_VALUATION_REQUIRED_WITH_TREATING_PSYCHOLOGIST:

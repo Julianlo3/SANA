@@ -61,6 +61,12 @@ export default function SelfRequestPage() {
     toggleDataPolicy,
     selectedSlot,
     setSelectedSlot,
+    availableDays,
+    slotsForDay,
+    isAvailabilityLoading,
+    availabilityError,
+    reloadAvailability,
+    canRequestWithoutSlot,
     send,
   } = useConsultationRequestForm("self");
 
@@ -345,9 +351,9 @@ export default function SelfRequestPage() {
               </label>
 
               <p className="mt-4 rounded-xl bg-primary-soft/40 p-4 text-sm text-text-muted">
-                Una vez enviada tu solicitud, te asignaremos una cita en el
-                menor tiempo posible. Te contactaremos por correo o teléfono
-                para confirmar la fecha y hora.
+                Si eliges un horario disponible, te contactaremos para
+                confirmar la cita. Si no hay horarios, tu solicitud quedará
+                pendiente y secretaría coordinará contigo una fecha y hora.
               </p>
             </fieldset>
 
@@ -355,6 +361,12 @@ export default function SelfRequestPage() {
               selectedSlot={selectedSlot}
               onSelect={setSelectedSlot}
               error={errors.appDate}
+              availableDays={availableDays}
+              slotsForDay={slotsForDay}
+              isLoading={isAvailabilityLoading}
+              loadError={availabilityError}
+              reload={reloadAvailability}
+              canRequestWithoutSlot={canRequestWithoutSlot}
               disabled={isSaving}
             />
 
@@ -384,8 +396,12 @@ export default function SelfRequestPage() {
               {selfForm.cancel}
             </Link>
 
-            <Button onClick={send} disabled={isSaving}>
-              {isSaving ? "Enviando…" : selfForm.submit}
+            <Button onClick={send} disabled={isSaving || isAvailabilityLoading}>
+              {isSaving
+                ? "Enviando…"
+                : canRequestWithoutSlot
+                  ? "Solicitar cita pendiente por confirmar"
+                  : selfForm.submit}
             </Button>
           </div>
         </div>

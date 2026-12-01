@@ -102,6 +102,7 @@ export const APPOINTMENT_STATE_LABELS: Record<AppointmentState, string> = {
   confirmada: "Confirmada",
   descartada: "Descartada",
   cancelada: "Cancelada",
+  no_asistio: "No asistió",
   realizada: "Realizada",
   remitida: "Remitida",
 };

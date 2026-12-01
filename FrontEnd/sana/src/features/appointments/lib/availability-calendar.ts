@@ -4,7 +4,7 @@ import type { AvailabilitySlot } from "../types/appointment-types";
 /**
  * Required duration for appointments created from the assignment calendar.
  */
-export const APPOINTMENT_DURATION_MINUTES = 60;
+export const APPOINTMENT_DURATION_MINUTES = 40;
 
 /**
  * Keeps future availability for one day and sorts it by start time.

@@ -69,7 +69,7 @@ export async function getCurrentUser(): Promise<CurrentUser> {
    * The authenticated user is not authorized to access this resource.
    */
   if (response.status === 403) {
-    redirect("/acceso-restringido");
+    redirect("/auth/logout?returnTo=%2Facceso-restringido");
   }
 
   /**

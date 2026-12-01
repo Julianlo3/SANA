@@ -8,6 +8,7 @@ const STATE_STYLES: Record<AppointmentState, string> = {
   confirmada: "bg-[#E6F4EA] text-[#1E7A44]",
   descartada: "bg-accent-soft text-accent-strong",
   cancelada: "bg-surface-muted text-text-subtle",
+  no_asistio: "bg-[#FFF1E8] text-[#A1441F]",
   realizada: "bg-primary-soft text-primary-dark",
   remitida: "bg-[#EAF0FF] text-[#2B52B2]",
 };

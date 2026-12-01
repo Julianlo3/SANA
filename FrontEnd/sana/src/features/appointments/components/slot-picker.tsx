@@ -43,7 +43,7 @@ import type {
 } from "../types/appointment-types";
 
 /**
- * Selected one-hour slot and psychologist for appointment assignment.
+ * Selected appointment slot and psychologist for assignment.
  */
 export type SlotSelection = {
   /** Selected availability interval. */
@@ -52,6 +52,8 @@ export type SlotSelection = {
   psychologistId: number;
   /** Appointment length in minutes. */
   duration: number;
+  /** Marks a secretary-selected slot outside published availability. */
+  allowExtraordinarySlot?: boolean;
 };
 
 /**
@@ -128,7 +130,7 @@ function getMonthStatusText(
       : "No hay disponibilidad en este mes.";
   }
   return isRestricted
-    ? "Los puntos indican días con disponibilidad del psicólogo destino."
+    ? "Los puntos indican días con disponibilidad de este psicólogo."
     : "Los puntos indican días con horarios disponibles.";
 }
 
@@ -145,7 +147,7 @@ function getAvailabilityDescription(
   speciality: string | null | undefined,
 ): string {
   if (!psychologistId) {
-    return "El calendario resume los días con disponibilidad general. Al elegir un día podrás ver los psicólogos y sus franjas libres de 1 hora.";
+    return "El calendario resume los días con disponibilidad general. Al elegir un día podrás ver los psicólogos y sus franjas libres de 40 minutos.";
   }
 
   const name = psychologistName || "este psicólogo";
@@ -662,7 +664,7 @@ export default function SlotPicker({
               {effectivePsychologistId !== null && (
                 <div>
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
-                    Horarios disponibles · 1 hora
+                    Horarios disponibles · 40 minutos
                   </p>
                   {psychologistSlots.length > 0 ? (
                     <div className="flex flex-wrap gap-2">

@@ -15,7 +15,12 @@ import { useUserEditForm } from "../hooks/use-user-edit-form";
  * User editing form page; behavior is managed by `useUserEditForm`.
  * @param props Component properties.
  */
-export default function UserEditPage({ userId }: { userId: number }) {
+type Props = {
+  readonly userId: number;
+  readonly actorPersonId: number;
+};
+
+export default function UserEditPage({ userId, actorPersonId }: Props) {
   const {
     user,
     values,
@@ -23,6 +28,7 @@ export default function UserEditPage({ userId }: { userId: number }) {
     isLoading,
     loadError,
     isEditingEnabled,
+    isEditingOwnAccount,
     toggleEditing,
     toggleRole,
     toggleRoleActive,
@@ -36,7 +42,7 @@ export default function UserEditPage({ userId }: { userId: number }) {
     setFieldTouched,
     save,
     cancel,
-  } = useUserEditForm(userId);
+  } = useUserEditForm(userId, actorPersonId);
 
   if (isLoading) {
     return (
@@ -138,13 +144,22 @@ export default function UserEditPage({ userId }: { userId: number }) {
         </div>
 
         <div className="mt-6 rounded-2xl border border-border bg-surface p-6">
+          {isEditingOwnAccount && (
+            <div className="mb-5">
+              <InlineMessage>
+                Por seguridad, no puedes agregar, quitar, activar ni desactivar
+                roles de tu propia cuenta. Otro administrador debe gestionarlos.
+                Puedes seguir actualizando tus datos básicos.
+              </InlineMessage>
+            </div>
+          )}
           <RoleSelector
             selectedRoleIds={values.roleIds}
             inactiveRoleIds={values.inactiveRoleIds}
             onToggleRole={toggleRole}
             onToggleRoleActive={toggleRoleActive}
             error={errors.roleIds}
-            disabled={!isEditingEnabled}
+            disabled={!isEditingEnabled || isEditingOwnAccount}
           />
 
           {needsProfessionalData && (
@@ -178,8 +193,9 @@ export default function UserEditPage({ userId }: { userId: number }) {
         <div className="mt-6 space-y-3">
           {isEditingEnabled && changedFieldLabels.length > 0 && (
             <InlineMessage>
-              Vas a cambiar: {changedFieldLabels.join(", ")}. Los roles se
-              aplican en el siguiente inicio de sesión de la persona.
+              Vas a cambiar: {changedFieldLabels.join(", ")}.
+              {!isEditingOwnAccount &&
+                " Los cambios de roles se aplican en el siguiente inicio de sesión de la persona."}
             </InlineMessage>
           )}
 

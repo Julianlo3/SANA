@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { findRoleById, requiresProfessionalData } from "@/config/roles";
 import { useForm } from "@/hooks/use-form";
 import { ApiError } from "@/types/api-types";
+import { getUserMutationErrorMessage } from "../lib/user-error-message";
 import { getUserById, updateUser } from "../services/users-service";
 import type {
   AssignedRole,
@@ -81,10 +82,11 @@ function toFormValues(user: User): EditableFormValues {
  * accidental updates while reviewing an account.
  * @param userId Resource identifier.
  */
-export function useUserEditForm(userId: number) {
+export function useUserEditForm(userId: number, actorPersonId: number) {
   const router = useRouter();
 
   const [user, setUser] = useState<User | null>(null);
+  const isEditingOwnAccount = user?.id === actorPersonId;
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isEditingEnabled, setIsEditingEnabled] = useState(false);
@@ -141,6 +143,8 @@ export function useUserEditForm(userId: number) {
 
   const toggleRole = useCallback(
     (roleId: number) => {
+      if (isEditingOwnAccount) return;
+
       const isAssigned = values.roleIds.includes(roleId);
 
       setValue(
@@ -159,11 +163,13 @@ export function useUserEditForm(userId: number) {
 
       setWasSaved(false);
     },
-    [values.roleIds, values.inactiveRoleIds, setValue],
+    [isEditingOwnAccount, values.roleIds, values.inactiveRoleIds, setValue],
   );
 
   const toggleRoleActive = useCallback(
     (roleId: number) => {
+      if (isEditingOwnAccount) return;
+
       const isInactive = values.inactiveRoleIds.includes(roleId);
 
       setValue(
@@ -175,7 +181,7 @@ export function useUserEditForm(userId: number) {
 
       setWasSaved(false);
     },
-    [values.inactiveRoleIds, setValue],
+    [isEditingOwnAccount, values.inactiveRoleIds, setValue],
   );
 
   const needsProfessionalData = requiresProfessionalData(values.roleIds);
@@ -183,9 +189,14 @@ export function useUserEditForm(userId: number) {
   const changedFieldLabels = useMemo(
     () =>
       changedFields
+        .filter(
+          (field) =>
+            !isEditingOwnAccount ||
+            (field !== "roleIds" && field !== "inactiveRoleIds"),
+        )
         .map((field) => FIELD_LABELS[field as string])
         .filter(Boolean),
-    [changedFields],
+    [changedFields, isEditingOwnAccount],
   );
 
   const save = useCallback(async () => {
@@ -194,7 +205,12 @@ export function useUserEditForm(userId: number) {
     const submitted = submit();
     if (!submitted) return;
 
-    if (changedFields.length === 0) {
+    const editableChangedFields = changedFields.filter(
+      (field) =>
+        !isEditingOwnAccount ||
+        (field !== "roleIds" && field !== "inactiveRoleIds"),
+    );
+    if (editableChangedFields.length === 0) {
       setSubmitError("No cambiaste ningún dato todavía.");
       return;
     }
@@ -204,13 +220,16 @@ export function useUserEditForm(userId: number) {
 
     // Include only fields whose values changed.
     const payload: UpdateUserPayload = {};
-    const changed = new Set(changedFields as string[]);
+    const changed = new Set(editableChangedFields as string[]);
 
     if (changed.has("fullName")) payload.fullName = submitted.fullName.trim();
     if (changed.has("contactNumber")) {
       payload.contactNumber = submitted.contactNumber.trim();
     }
-    if (changed.has("roleIds") || changed.has("inactiveRoleIds")) {
+    if (
+      !isEditingOwnAccount &&
+      (changed.has("roleIds") || changed.has("inactiveRoleIds"))
+    ) {
       payload.roles = submitted.roleIds.map<AssignedRole>((id) => ({
         id,
         isActive: !submitted.inactiveRoleIds.includes(id),
@@ -235,18 +254,24 @@ export function useUserEditForm(userId: number) {
       setWasSaved(true);
     } catch (error: unknown) {
       setSubmitError(
-        error instanceof ApiError
-          ? error.message
-          : "No pudimos guardar los cambios.",
+        getUserMutationErrorMessage(error, "No pudimos guardar los cambios."),
       );
     } finally {
       setIsSaving(false);
     }
-  }, [submit, changedFields, needsProfessionalData, reset, user]);
+  }, [
+    submit,
+    changedFields,
+    isEditingOwnAccount,
+    needsProfessionalData,
+    reset,
+    user,
+  ]);
 
   return {
     ...form,
     user,
+    isEditingOwnAccount,
     isLoading,
     loadError,
     isEditingEnabled,

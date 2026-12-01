@@ -43,7 +43,7 @@ describe("useUserEditForm role updates", () => {
   afterEach(() => cleanup());
 
   it("sends the selected role set so unchecked roles are revoked", async () => {
-    const { result } = renderHook(() => useUserEditForm(user.id));
+    const { result } = renderHook(() => useUserEditForm(user.id, 99));
     await waitFor(() => expect(result.current.user).not.toBeNull());
 
     act(() => {
@@ -60,7 +60,7 @@ describe("useUserEditForm role updates", () => {
   });
 
   it("sends inactive role flags so assigned roles can be disabled", async () => {
-    const { result } = renderHook(() => useUserEditForm(user.id));
+    const { result } = renderHook(() => useUserEditForm(user.id, 99));
     await waitFor(() => expect(result.current.user).not.toBeNull());
 
     act(() => {
@@ -80,7 +80,7 @@ describe("useUserEditForm role updates", () => {
   });
 
   it("does not submit or revoke the consultant role while editing employee roles", async () => {
-    const { result } = renderHook(() => useUserEditForm(user.id));
+    const { result } = renderHook(() => useUserEditForm(user.id, 99));
     await waitFor(() => expect(result.current.user).not.toBeNull());
 
     act(() => {
@@ -97,5 +97,43 @@ describe("useUserEditForm role updates", () => {
         { id: 4, isActive: true },
       ],
     });
+  });
+
+  it("allows basic self-profile edits but never includes roles in the update", async () => {
+    const { result } = renderHook(() => useUserEditForm(user.id, user.id));
+    await waitFor(() => expect(result.current.user).not.toBeNull());
+
+    act(() => {
+      result.current.toggleEditing(true);
+      result.current.toggleRole(4);
+      result.current.toggleRoleActive(2);
+      result.current.setValue("fullName", "Ana Actualizada");
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(result.current.isEditingOwnAccount).toBe(true);
+    expect(updateUser).toHaveBeenCalledWith(user.id, {
+      fullName: "Ana Actualizada",
+    });
+    expect(vi.mocked(updateUser).mock.calls[0][1]).not.toHaveProperty("roles");
+  });
+
+  it("does not submit an empty update when only self-role fields changed externally", async () => {
+    const { result } = renderHook(() => useUserEditForm(user.id, user.id));
+    await waitFor(() => expect(result.current.user).not.toBeNull());
+
+    act(() => {
+      result.current.setValue("roleIds", [2]);
+    });
+    await act(async () => {
+      await result.current.save();
+    });
+
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(result.current.submitError).toBe(
+      "No cambiaste ningún dato todavía.",
+    );
   });
 });

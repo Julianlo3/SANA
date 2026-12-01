@@ -14,6 +14,7 @@ export function useMyAppointments() {
   const [appointments, setAppointments] = useState<MyAppointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,7 +40,7 @@ export function useMyAppointments() {
       });
 
     return () => controller.abort();
-  }, [filter]);
+  }, [filter, reloadKey]);
 
   const changeFilter = useCallback(
     (next: MyAppointmentState) => {
@@ -51,5 +52,11 @@ export function useMyAppointments() {
     [filter],
   );
 
-  return { filter, changeFilter, appointments, isLoading, loadError };
+  const reload = useCallback(() => {
+    setIsLoading(true);
+    setLoadError(null);
+    setReloadKey((current) => current + 1);
+  }, []);
+
+  return { filter, changeFilter, appointments, isLoading, loadError, reload };
 }

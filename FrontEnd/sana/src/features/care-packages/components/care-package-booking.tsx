@@ -20,8 +20,10 @@ type Props = {
   readonly carePackage: CarePackage;
   /** Uses the finalized-package valuation flow instead of a package session. */
   readonly followUpValuation?: boolean;
+  /** Number of package sessions already waiting for secretary coordination. */
+  readonly pendingSessions?: number;
   /** Called after the booking has been accepted. */
-  readonly onBooked: () => void;
+  readonly onBooked: (isPending: boolean) => void;
 };
 
 /**
@@ -68,8 +70,22 @@ function bookingErrorMessage(
   isFollowUp: boolean,
   fallback: string,
 ): string {
+  if (error instanceof ApiError) {
+    const sharedMessages: Record<string, string> = {
+      AVAILABILITY_EXISTS:
+        "Ahora hay horarios disponibles. Actualizamos el calendario; selecciona una franja.",
+      PENDING_APPOINTMENT_ALREADY_EXISTS:
+        "Ya tienes una solicitud pendiente para este paquete. Espera a que secretaría la gestione.",
+      SCHEDULE_SLOT_TAKEN:
+        "Ese horario acaba de ocuparse. Actualizamos la disponibilidad para que elijas otro.",
+    };
+    if (sharedMessages[error.code ?? ""]) {
+      return sharedMessages[error.code ?? ""];
+    }
+    if (isFollowUp) return followUpErrorMessage(error);
+    return error.message;
+  }
   if (isFollowUp) return followUpErrorMessage(error);
-  if (error instanceof ApiError) return error.message;
   return fallback;
 }
 
@@ -81,6 +97,7 @@ function bookingErrorMessage(
 export default function CarePackageBooking({
   carePackage,
   followUpValuation = false,
+  pendingSessions = carePackage.pendingSessions ?? 0,
   onBooked,
 }: Props) {
   const [slots, setSlots] = useState<ConsultantAvailabilitySlot[]>([]);
@@ -103,6 +120,9 @@ export default function CarePackageBooking({
     (day: string) => availableSlots.filter((slot) => slot.date === day),
     [availableSlots],
   );
+  const canRequestWithoutSlot =
+    !isLoading && !error && availableDays.size === 0;
+  const hasPendingSession = pendingSessions > 0;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -157,24 +177,29 @@ export default function CarePackageBooking({
    * @returns A promise that resolves when the booking attempt finishes.
    */
   async function book() {
-    if (!selectedSlot) {
-      setActionError("Selecciona un horario disponible.");
+    if (!selectedSlot && (!canRequestWithoutSlot || hasPendingSession)) {
+      setActionError(
+        hasPendingSession
+          ? "Ya tienes una solicitud pendiente para este paquete. Espera a que secretaría la gestione."
+          : "Selecciona un horario disponible.",
+      );
       return;
     }
 
     setIsBooking(true);
     setActionError(null);
     try {
-      const appDate = buildSlotDateTime(
-        selectedSlot.date,
-        selectedSlot.startTime,
-      );
+      const appDate = selectedSlot
+        ? buildSlotDateTime(selectedSlot.date, selectedSlot.startTime)
+        : undefined;
+      const payload = appDate ? { appDate } : {};
       if (followUpValuation) {
-        await bookFollowUpValuation(carePackage.id, { appDate });
+        const result = await bookFollowUpValuation(carePackage.id, payload);
+        onBooked(result.appState === "pendiente");
       } else {
-        await bookCarePackageAppointment(carePackage.id, { appDate });
+        await bookCarePackageAppointment(carePackage.id, payload);
+        onBooked(!appDate);
       }
-      onBooked();
     } catch (requestError: unknown) {
       setActionError(
         bookingErrorMessage(
@@ -184,9 +209,10 @@ export default function CarePackageBooking({
         ),
       );
       if (
-        followUpValuation &&
         requestError instanceof ApiError &&
-        requestError.code === "SCHEDULE_SLOT_TAKEN"
+        ["SCHEDULE_SLOT_TAKEN", "AVAILABILITY_EXISTS"].includes(
+          requestError.code ?? "",
+        )
       ) {
         setSelectedSlot(null);
         reloadAvailability();
@@ -199,6 +225,13 @@ export default function CarePackageBooking({
   let bookingButtonLabel = "Solicitar cita del paquete";
   if (followUpValuation) {
     bookingButtonLabel = "Agendar valoración de continuidad";
+  }
+  if (canRequestWithoutSlot) {
+    bookingButtonLabel = hasPendingSession
+      ? "Solicitud pendiente existente"
+      : followUpValuation
+        ? "Solicitar valoración pendiente por confirmar"
+        : "Solicitar sesión pendiente por confirmar";
   }
   if (isBooking) {
     bookingButtonLabel = "Enviando…";
@@ -222,8 +255,25 @@ export default function CarePackageBooking({
         disabled={isBooking}
       />
 
+      {canRequestWithoutSlot && (
+        <InlineMessage tone="info">
+          No hay horarios disponibles para este psicólogo en los próximos 30
+          días.{" "}
+          {hasPendingSession
+            ? "Ya existe una solicitud pendiente para este paquete; secretaría la gestionará."
+            : "Puedes dejar esta solicitud pendiente para que secretaría coordine contigo."}
+        </InlineMessage>
+      )}
       {actionError && <InlineMessage tone="error">{actionError}</InlineMessage>}
-      <Button onClick={book} disabled={!selectedSlot || isBooking}>
+      <Button
+        onClick={book}
+        disabled={
+          isBooking ||
+          isLoading ||
+          Boolean(error) ||
+          (!selectedSlot && (!canRequestWithoutSlot || hasPendingSession))
+        }
+      >
         {bookingButtonLabel}
       </Button>
     </div>

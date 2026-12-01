@@ -65,13 +65,13 @@ function createSelection(psychologistId: number): SlotSelection {
     slot: {
       date: "2026-11-25",
       startTime: "09:00:00",
-      endTime: "10:00:00",
+      endTime: "09:40:00",
       psychologists: [
         { id: psychologistId, name: "Psicólogo", speciality: "Clínica" },
       ],
     },
     psychologistId,
-    duration: 60,
+    duration: 40,
   };
 }
 
@@ -95,6 +95,7 @@ describe("useAppointmentDetail referral assignment", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   it("keeps the referred psychologist locked after the first assignment", async () => {
@@ -123,5 +124,125 @@ describe("useAppointmentDetail referral assignment", () => {
     expect(result.current.actionError).toContain(
       "Debes seleccionarlo en el calendario",
     );
+  });
+
+  it("sends the extraordinary-slot flag when assigning a non-published slot", async () => {
+    const { result } = renderHook(() => useAppointmentDetail(12));
+    await waitFor(() =>
+      expect(result.current.appointment?.appState).toBe("remitida"),
+    );
+
+    act(() =>
+      result.current.setSelection({
+        ...createSelection(7),
+        allowExtraordinarySlot: true,
+      }),
+    );
+    await act(async () => {
+      await result.current.assign();
+    });
+
+    expect(mocks.assignAppointment).toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({ allowExtraordinarySlot: true }),
+    );
+  });
+
+  it("can directly confirm a pending request with an agreed extraordinary slot", async () => {
+    mocks.getAppointment.mockResolvedValue(
+      createAppointment({
+        appState: "pendiente",
+        psychologistId: null,
+        psychologistName: null,
+        referredFromAppId: null,
+      }),
+    );
+    mocks.confirmAppointment.mockResolvedValue(
+      createAppointment({
+        appState: "confirmada",
+        appDate: "2026-11-25T14:00:00.000Z",
+        appDuration: 40,
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    const { result } = renderHook(() => useAppointmentDetail(12));
+    await waitFor(() =>
+      expect(result.current.appointment?.appState).toBe("pendiente"),
+    );
+
+    act(() =>
+      result.current.setSelection({
+        ...createSelection(7),
+        allowExtraordinarySlot: true,
+      }),
+    );
+    await act(async () => {
+      await result.current.confirmExtraordinary();
+    });
+
+    expect(mocks.confirmAppointment).toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({
+        psyId: 7,
+        appDate: "2026-11-25T09:00:00-05:00",
+        appDuration: 40,
+        allowExtraordinarySlot: true,
+      }),
+    );
+  });
+
+  it("prevents changing the psychologist assigned to a package session", async () => {
+    mocks.getAppointment.mockResolvedValue(
+      createAppointment({
+        appState: "pendiente",
+        carePackageId: 44,
+        psychologistId: 7,
+        referredFromAppId: null,
+      }),
+    );
+
+    const { result } = renderHook(() => useAppointmentDetail(12));
+    await waitFor(() =>
+      expect(result.current.appointment?.carePackageId).toBe(44),
+    );
+
+    act(() => result.current.setSelection(createSelection(8)));
+    await act(async () => {
+      await result.current.assign();
+    });
+
+    expect(mocks.assignAppointment).not.toHaveBeenCalled();
+    expect(result.current.actionError).toContain("psicólogo tratante");
+  });
+
+  it("keeps the treating psychologist restriction for direct extraordinary confirmation", async () => {
+    mocks.getAppointment.mockResolvedValue(
+      createAppointment({
+        appState: "pendiente",
+        carePackageId: 44,
+        psychologistId: 7,
+        referredFromAppId: null,
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    const { result } = renderHook(() => useAppointmentDetail(12));
+    await waitFor(() =>
+      expect(result.current.appointment?.carePackageId).toBe(44),
+    );
+
+    act(() =>
+      result.current.setSelection({
+        ...createSelection(8),
+        allowExtraordinarySlot: true,
+      }),
+    );
+    await act(async () => {
+      await result.current.confirmExtraordinary();
+    });
+
+    expect(mocks.confirmAppointment).not.toHaveBeenCalled();
+    expect(result.current.actionError).toContain("psicólogo tratante");
   });
 });

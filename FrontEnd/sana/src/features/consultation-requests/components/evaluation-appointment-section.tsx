@@ -4,7 +4,6 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { CalendarClock, CheckCircle2 } from "lucide-react";
 import ConsultantSlotPicker from "./consultant-slot-picker";
-import { useConsultantAvailability } from "../hooks/use-consultant-availability";
 import type { ConsultantAvailabilitySlot } from "../types/consultation-request-types";
 
 /**
@@ -36,6 +35,14 @@ type Props = {
   readonly onSelect: (slot: ConsultantAvailabilitySlot | null) => void;
   /** Form validation error for the required slot. */
   readonly error?: string;
+  /** Availability state shared with the form submission logic. */
+  readonly availableDays: Set<string>;
+  readonly slotsForDay: (day: string) => ConsultantAvailabilitySlot[];
+  readonly isLoading: boolean;
+  readonly loadError: string | null;
+  readonly reload: () => void;
+  /** Whether the request may be submitted without a slot. */
+  readonly canRequestWithoutSlot: boolean;
   /** Disables slot selection. */
   readonly disabled?: boolean;
 };
@@ -49,11 +56,14 @@ export default function EvaluationAppointmentSection({
   selectedSlot,
   onSelect,
   error,
+  availableDays,
+  slotsForDay,
+  isLoading,
+  loadError,
+  reload,
+  canRequestWithoutSlot,
   disabled = false,
 }: Props) {
-  const { availableDays, slotsForDay, isLoading, error: loadError, reload } =
-    useConsultantAvailability();
-
   return (
     <fieldset className="space-y-4">
       <legend className="sr-only">Cita de evaluación</legend>
@@ -73,9 +83,15 @@ export default function EvaluationAppointmentSection({
           <p className="mt-1 text-xs leading-relaxed text-text-muted">
             Selecciona el horario que mejor se adapte a tu disponibilidad. Las
             citas de evaluación tienen una duración de{" "}
-            <strong>1 hora</strong>. El profesional se asignará una vez
+            <strong>40 minutos</strong>. El profesional se asignará una vez
             confirmada tu solicitud.
           </p>
+          {canRequestWithoutSlot && (
+            <p className="mt-2 text-xs font-medium text-primary-dark">
+              No hay horarios disponibles en este momento. Puedes enviar la
+              solicitud pendiente y secretaría coordinará contigo.
+            </p>
+          )}
         </div>
       </div>
 
