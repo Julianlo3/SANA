@@ -9,6 +9,11 @@ import { DataSource } from 'typeorm';
 import { ScheduleService } from '../schedule/schedule.service.js';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
 import {
+  APPOINTMENT_DURATION_MINUTES,
+  APPOINTMENT_NOT_STARTED_ERROR,
+  hasAppointmentStarted,
+} from '../appointments/appointments.constants.js';
+import {
   MAX_CARE_PACKAGE_SESSIONS,
   MIN_CARE_PACKAGE_SESSIONS,
   type ApproveCarePackageDto,
@@ -67,7 +72,7 @@ export class CarePackagesService {
   ) {
     const a = (
       await m.query<any[]>(
-        `SELECT app_id, app_state, app_kind, psy_id, app_patient_person_id, app_patient_dependent_id, app_referred_to_psy_id
+        `SELECT app_id, app_state, app_kind, app_date, psy_id, app_patient_person_id, app_patient_dependent_id, app_referred_to_psy_id
          FROM appointments
          WHERE app_id = $1
          FOR UPDATE`,
@@ -171,7 +176,7 @@ export class CarePackagesService {
     date: Date,
     slotTakenMessage: string,
   ): Promise<{ day: string; time: string }> {
-    const slotRange = toBogotaSlotRange(date, 60);
+    const slotRange = toBogotaSlotRange(date, APPOINTMENT_DURATION_MINUTES);
     if (slotRange.crossesMidnight) {
       throw new ConflictException({
         error: 'SCHEDULE_SLOT_TAKEN',
@@ -190,9 +195,9 @@ export class CarePackagesService {
          EXISTS (
            SELECT 1 FROM schedule s
            WHERE s.psy_id = $1 AND s.sch_date = $2::date
-             AND ($2::date + $3::time + interval '60 minutes')::date = $2::date
+             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
              AND (s.sch_date + s.sch_start_time) <= ($2::date + $3::time)
-             AND (s.sch_date + s.sch_end_time) >= ($2::date + $3::time + interval '60 minutes')
+             AND (s.sch_date + s.sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          )
          OR EXISTS (
            SELECT 1 FROM schedule_recurring_blocks r
@@ -200,15 +205,15 @@ export class CarePackagesService {
              AND r.srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
              AND r.srb_valid_from <= $2::date
              AND (r.srb_valid_until IS NULL OR r.srb_valid_until >= $2::date)
-             AND ($2::date + $3::time + interval '60 minutes')::date = $2::date
+             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
              AND ($2::date + r.srb_start_time) <= ($2::date + $3::time)
-             AND ($2::date + r.srb_end_time) >= ($2::date + $3::time + interval '60 minutes')
+             AND ($2::date + r.srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          )
        )
        AND NOT EXISTS (
          SELECT 1 FROM schedule_occupancy
          WHERE psy_id = $1 AND occ_date = $2::date
-           AND (occ_date + occ_start_time) < ($2::date + $3::time + interval '60 minutes')
+           AND (occ_date + occ_start_time) < ($2::date + $3::time + ($4 || ' minutes')::interval)
            AND (occ_date + occ_end_time) > ($2::date + $3::time)
        )
        AND NOT EXISTS (
@@ -217,10 +222,10 @@ export class CarePackagesService {
            AND a.app_state IN ('asignada', 'confirmada')
            AND a.app_date IS NOT NULL
            AND a.app_duration IS NOT NULL
-           AND (a.app_date AT TIME ZONE 'America/Bogota') < ($2::date + $3::time + interval '60 minutes')
+           AND (a.app_date AT TIME ZONE 'America/Bogota') < ($2::date + $3::time + ($4 || ' minutes')::interval)
            AND ((a.app_date + (a.app_duration || ' minutes')::interval) AT TIME ZONE 'America/Bogota') > ($2::date + $3::time)
        )`,
-      [psychologistId, day, time],
+      [psychologistId, day, time, APPOINTMENT_DURATION_MINUTES],
     );
 
     if (!free.length) {
@@ -248,8 +253,8 @@ export class CarePackagesService {
          occ_start_time,
          occ_end_time,
          source_type
-       ) VALUES ($1, $2, $3::date, $4::time, ($3::date + $4::time + interval '60 minutes')::time, 'appointment')`,
-      [psychologistId, appId, day, time],
+       ) VALUES ($1, $2, $3::date, $4::time, ($3::date + $4::time + ($5 || ' minutes')::interval)::time, 'appointment')`,
+      [psychologistId, appId, day, time, APPOINTMENT_DURATION_MINUTES],
     );
   }
 
@@ -298,6 +303,9 @@ export class CarePackagesService {
       );
 
       if (a.app_state === 'confirmada') {
+        if (!hasAppointmentStarted(a.app_date)) {
+          throw new BadRequestException(APPOINTMENT_NOT_STARTED_ERROR);
+        }
         await m.query(
           `UPDATE appointments SET app_state = 'realizada' WHERE app_id = $1`,
           [a.app_id],
@@ -694,6 +702,7 @@ export class CarePackagesService {
     const p = await this.find(id, actor);
     return this.schedule.findAvailability({
       ...query,
+      duration: query.duration ?? APPOINTMENT_DURATION_MINUTES,
       psychologistIds: String(p.psychologistId),
     });
   }
@@ -754,7 +763,7 @@ export class CarePackagesService {
              app_created_at,
              cp_id,
              app_kind
-           ) VALUES ($1, $2, $3, $4, $5, $6, 60, 'confirmada', $7, now(), $8, 'paquete')
+           ) VALUES ($1, $2, $3, $4, $5, $6, $9, 'confirmada', $7, now(), $8, 'paquete')
            RETURNING
              app_id AS "appId",
              app_date AS "appDate",
@@ -769,6 +778,7 @@ export class CarePackagesService {
             date,
             p.app_type,
             id,
+            APPOINTMENT_DURATION_MINUTES,
           ],
         )
       )[0];
@@ -845,6 +855,7 @@ export class CarePackagesService {
 
     return this.schedule.findAvailability({
       ...query,
+      duration: query.duration ?? APPOINTMENT_DURATION_MINUTES,
       psychologistIds: String(p.psychologistId),
     });
   }
@@ -920,7 +931,7 @@ export class CarePackagesService {
              app_created_at,
              cp_id,
              app_kind
-           ) VALUES ($1, $2, $3, $4, NULL, $5, 60, 'confirmada', $6, $7, now(), NULL, 'valoracion')
+           ) VALUES ($1, $2, $3, $4, NULL, $5, $8, 'confirmada', $6, $7, now(), NULL, 'valoracion')
            RETURNING
              app_id AS "appId",
              app_date AS "appDate",
@@ -937,6 +948,7 @@ export class CarePackagesService {
             date,
             modality,
             reason,
+            APPOINTMENT_DURATION_MINUTES,
           ],
         )
       )[0];

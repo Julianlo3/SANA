@@ -84,6 +84,8 @@ describe('GoogleCalendarService', () => {
     expect(callArgs.requestBody?.attendees).toEqual([
       { email: 'psy@example.com', displayName: 'Profesional SANA' },
     ]);
+    expect(callArgs.requestBody?.start?.dateTime).toBe('2026-11-20T10:00:00.000Z');
+    expect(callArgs.requestBody?.end?.dateTime).toBe('2026-11-20T10:40:00.000Z');
   });
 
   it('returns null gracefully when insert throws an error', async () => {

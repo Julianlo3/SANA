@@ -356,7 +356,7 @@ export class AppointmentsController {
    * Protected endpoint: Psychologist gets their assigned appointments.
    * Only returns accepted (confirmada) appointments by default, unless filtered by state.
    * @param request The HTTP request object.
-   * @param state Optional state filter (confirmada, realizada, cancelada).
+   * @param state Optional state filter (confirmada, realizada, cancelada, no_asistio).
    * @returns A promise resolving to the list of appointments.
    */
   @Get('my-appointments')
@@ -364,14 +364,14 @@ export class AppointmentsController {
   @ApiQuery({
     name: 'state',
     required: false,
-    enum: ['confirmada', 'realizada', 'cancelada'],
+    enum: ['confirmada', 'realizada', 'cancelada', 'no_asistio'],
     description: 'Filter the psychologist appointments by state.',
   })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.Psychologist)
   findMyAppointments(
     @Req() request: Request & { user: AuthenticatedUser },
-    @Query('state') state?: 'confirmada' | 'realizada' | 'cancelada',
+    @Query('state') state?: 'confirmada' | 'realizada' | 'cancelada' | 'no_asistio',
   ) {
     return this.appointmentsService.findByPsychologist(request.user.personId, state);
   }

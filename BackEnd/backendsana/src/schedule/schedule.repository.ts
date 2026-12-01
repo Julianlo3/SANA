@@ -496,7 +496,10 @@ export class ScheduleRepository {
   }
 
   /**
-   * Finds available schedule slots for the specified parameters.
+   * Finds available schedule slots anchored to each psychologist's availability block start.
+   * Each one-time or recurring block is sliced into consecutive intervals of `params.duration`
+   * minutes starting from the block's own local start time (America/Bogota), then filtered to
+   * the requested time window and checked against existing occupancy and active appointments.
    * @param params The parameters for finding availability.
    * @returns A promise that resolves to an array of available schedule slots.
    */
@@ -506,84 +509,126 @@ export class ScheduleRepository {
     delayHours: number;
     psychologistIds?: number[];
   }): Promise<Array<ScheduleAvailabilitySlot & { psychologistId: number; psychologistName: string; speciality: string }>> {
+    if (
+      !Number.isFinite(params.duration) ||
+      params.duration <= 0 ||
+      !Number.isFinite(params.delayHours) ||
+      params.delayHours <= 0
+    ) {
+      return [];
+    }
+
     const psychologistFilter = params.psychologistIds?.length
       ? 'AND p.psy_id = ANY($4::int[])'
       : '';
     return this.dataSource.query(
       `WITH availability_window AS (
          SELECT $1::timestamptz AS start_at,
-                ($1::timestamptz + ($2 || ' hours')::interval) AS end_at
-       ), raw_slots AS (
+                ($1::timestamptz + ($2 || ' hours')::interval) AS end_at,
+                ($1::timestamptz AT TIME ZONE 'America/Bogota') AS local_start,
+                (($1::timestamptz + ($2 || ' hours')::interval) AT TIME ZONE 'America/Bogota') AS local_end
+       ), active_psychologists AS (
+         SELECT
+           p.psy_id,
+           per.per_name AS psychologist_name,
+           p.psy_speciality AS speciality
+         FROM psychologist p
+         JOIN person per ON per.per_id = p.psy_id
+         WHERE per.per_state = 'activo'
+           ${psychologistFilter}
+       ), window_dates AS (
          SELECT generate_series(
-           start_at,
-           end_at - ($3 || ' minutes')::interval,
+           w.local_start::date,
+           w.local_end::date,
+           interval '1 day'
+         )::date AS slot_date
+         FROM availability_window w
+       ), availability_blocks AS (
+         SELECT
+           ap.psy_id,
+           ap.psychologist_name,
+           ap.speciality,
+           b.sch_date AS slot_date,
+           (b.sch_date + b.sch_start_time) AS block_start,
+           (b.sch_date + b.sch_end_time) AS block_end
+         FROM schedule b
+         JOIN active_psychologists ap ON ap.psy_id = b.psy_id
+         JOIN availability_window w
+           ON b.sch_date BETWEEN w.local_start::date AND w.local_end::date
+         WHERE b.sch_end_time > b.sch_start_time
+         UNION ALL
+         SELECT
+           ap.psy_id,
+           ap.psychologist_name,
+           ap.speciality,
+           d.slot_date,
+           (d.slot_date + r.srb_start_time) AS block_start,
+           (d.slot_date + r.srb_end_time) AS block_end
+         FROM window_dates d
+         JOIN schedule_recurring_blocks r
+           ON r.srb_active = true
+          AND r.srb_day_of_week = EXTRACT(ISODOW FROM d.slot_date)
+          AND r.srb_valid_from <= d.slot_date
+          AND (r.srb_valid_until IS NULL OR r.srb_valid_until >= d.slot_date)
+          AND r.srb_end_time > r.srb_start_time
+         JOIN active_psychologists ap ON ap.psy_id = r.psy_id
+       ), candidate_slots AS (
+         SELECT
+           ab.psy_id,
+           ab.psychologist_name,
+           ab.speciality,
+           ab.slot_date,
+           gs.local_start,
+           gs.local_start + ($3 || ' minutes')::interval AS local_end,
+           (gs.local_start AT TIME ZONE 'America/Bogota') AS start_at,
+           ((gs.local_start + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota') AS end_at
+         FROM availability_blocks ab
+         CROSS JOIN LATERAL generate_series(
+           ab.block_start,
+           ab.block_end - ($3 || ' minutes')::interval,
            ($3 || ' minutes')::interval
-         ) AS start_at
-         FROM availability_window
-       ), slot_bounds AS (
-         SELECT
-           r.start_at,
-           r.start_at + ($3 || ' minutes')::interval AS end_at,
-           (r.start_at AT TIME ZONE 'America/Bogota') AS local_start,
-           ((r.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota') AS local_end
-         FROM raw_slots r
+         ) AS gs(local_start)
        ), slots AS (
-         SELECT
-           start_at,
-           end_at,
-           local_start,
-           local_end,
-           local_start::date AS slot_date,
-           local_start::time AS start_time,
-           local_end::time AS end_time
-         FROM slot_bounds
-         WHERE local_end::date = local_start::date
-           AND local_end > local_start
+         SELECT DISTINCT
+           cs.psy_id,
+           cs.psychologist_name,
+           cs.speciality,
+           cs.slot_date,
+           cs.local_start,
+           cs.local_end,
+           cs.start_at,
+           cs.end_at,
+           cs.local_start::time AS start_time,
+           cs.local_end::time AS end_time
+         FROM candidate_slots cs
+         CROSS JOIN availability_window w
+         WHERE cs.local_end::date = cs.slot_date
+           AND cs.local_end > cs.local_start
+           AND cs.start_at >= w.start_at
+           AND cs.end_at <= w.end_at
        )
        SELECT s.slot_date AS "date", s.start_time AS "startTime",
          s.end_time AS "endTime",
-         p.psy_id AS "psychologistId", per.per_name AS "psychologistName",
-         p.psy_speciality AS speciality
+         s.psy_id AS "psychologistId", s.psychologist_name AS "psychologistName",
+         s.speciality AS speciality
        FROM slots s
-       CROSS JOIN psychologist p
-       JOIN person per ON per.per_id = p.psy_id
-       WHERE per.per_state = 'activo'
-         ${psychologistFilter}
-         AND (
-           EXISTS (
-             SELECT 1 FROM schedule b
-             WHERE b.psy_id = p.psy_id
-               AND b.sch_date = s.slot_date
-               AND (b.sch_date + b.sch_start_time) <= s.local_start
-               AND (b.sch_date + b.sch_end_time) >= s.local_end
-           )
-           OR EXISTS (
-             SELECT 1 FROM schedule_recurring_blocks r
-             WHERE r.psy_id = p.psy_id AND r.srb_active = true
-               AND r.srb_day_of_week = EXTRACT(ISODOW FROM s.slot_date)
-               AND r.srb_valid_from <= s.slot_date
-               AND (r.srb_valid_until IS NULL OR r.srb_valid_until >= s.slot_date)
-               AND (s.slot_date + r.srb_start_time) <= s.local_start
-               AND (s.slot_date + r.srb_end_time) >= s.local_end
-           )
-         )
-         AND NOT EXISTS (
+       WHERE NOT EXISTS (
            SELECT 1 FROM schedule_occupancy o
-           WHERE o.psy_id = p.psy_id
+           WHERE o.psy_id = s.psy_id
              AND o.occ_date = s.slot_date
              AND (o.occ_date + o.occ_start_time) < s.local_end
              AND (o.occ_date + o.occ_end_time) > s.local_start
          )
          AND NOT EXISTS (
            SELECT 1 FROM appointments a
-           WHERE a.psy_id = p.psy_id
+           WHERE a.psy_id = s.psy_id
              AND a.app_state IN ('asignada', 'confirmada')
              AND a.app_date IS NOT NULL
              AND a.app_duration IS NOT NULL
              AND a.app_date < s.end_at
              AND a.app_date + (a.app_duration || ' minutes')::interval > s.start_at
          )
-       ORDER BY s.start_at, per.per_name`,
+       ORDER BY s.start_at, s.psychologist_name`,
       params.psychologistIds?.length
         ? [params.appointmentStart, params.delayHours, params.duration, params.psychologistIds]
         : [params.appointmentStart, params.delayHours, params.duration],

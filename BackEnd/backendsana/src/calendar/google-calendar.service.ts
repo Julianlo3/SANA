@@ -5,6 +5,7 @@ import type {
   CreateCalendarEventParams,
   GoogleCalendarConfig,
 } from './calendar.interface.js';
+import { APPOINTMENT_DURATION_MINUTES } from '../appointments/appointments.constants.js';
 
 export const GOOGLE_CALENDAR_CLIENT = Symbol('GOOGLE_CALENDAR_CLIENT');
 
@@ -155,7 +156,9 @@ export class GoogleCalendarService {
     }
 
     const durationMinutes =
-      params.appDuration && params.appDuration > 0 ? params.appDuration : 60;
+      params.appDuration && params.appDuration > 0
+        ? params.appDuration
+        : APPOINTMENT_DURATION_MINUTES;
     const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
 
     const attendees: Array<{ email: string; displayName?: string }> = [];
