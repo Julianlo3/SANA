@@ -10,7 +10,31 @@ export const APPOINTMENT_DURATION_MINUTES = 40;
  */
 export const NO_SHOW_GRACE_MINUTES = 20;
 
+/**
+ * Lookahead window in hours (30 days) used to verify whether any schedule slots
+ * are currently available before allowing a pending-confirmation request.
+ */
+export const AVAILABILITY_LOOKAHEAD_HOURS = 720;
+
 const MS_PER_MINUTE = 60_000;
+
+export const AVAILABILITY_EXISTS_ERROR = {
+  error: 'AVAILABILITY_EXISTS',
+  message:
+    'Existen horarios disponibles actualmente. Seleccione una franja disponible para agendar su cita.',
+} as const;
+
+export const PACKAGE_PSYCHOLOGIST_MISMATCH_ERROR = {
+  error: 'PACKAGE_PSYCHOLOGIST_MISMATCH',
+  message:
+    'La cita de paquete debe asignarse y confirmarse con el psicólogo tratante del paquete.',
+} as const;
+
+export const PENDING_PACKAGE_APPOINTMENT_EXISTS_ERROR = {
+  error: 'PENDING_APPOINTMENT_ALREADY_EXISTS',
+  message:
+    'Ya existe una solicitud pendiente de confirmación para este paquete.',
+} as const;
 
 export const APPOINTMENT_NOT_STARTED_ERROR = {
   error: 'APPOINTMENT_NOT_STARTED_YET',

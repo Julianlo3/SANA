@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
 
 /**
  * DTO for assigning a psychologist and provisional time slot to an appointment request.
@@ -28,4 +28,12 @@ export class AssignAppointmentDto {
   @IsString()
   @MaxLength(255)
   reassignmentReason?: string;
+
+  /**
+   * Allows the secretary to reserve an extraordinary slot agreed directly with the psychologist
+   * without requiring a previously published availability block.
+   */
+  @IsOptional()
+  @IsBoolean()
+  allowExtraordinarySlot?: boolean;
 }

@@ -11,6 +11,9 @@ import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
 import {
   APPOINTMENT_DURATION_MINUTES,
   APPOINTMENT_NOT_STARTED_ERROR,
+  AVAILABILITY_EXISTS_ERROR,
+  AVAILABILITY_LOOKAHEAD_HOURS,
+  PENDING_PACKAGE_APPOINTMENT_EXISTS_ERROR,
   hasAppointmentStarted,
 } from '../appointments/appointments.constants.js';
 import {
@@ -40,9 +43,10 @@ const NO_SHOW_SUBQUERY_SQL = `(
 
 const SESSION_COUNTS_SELECT_SQL = `
   COUNT(a.app_id) FILTER (WHERE a.app_state = 'realizada')::int AS "completedSessions",
-  COUNT(a.app_id) FILTER (WHERE a.app_state IN ('asignada', 'confirmada'))::int AS "reservedSessions",
+  COUNT(a.app_id) FILTER (WHERE a.app_state IN ('pendiente', 'asignada', 'confirmada'))::int AS "reservedSessions",
+  COUNT(a.app_id) FILTER (WHERE a.app_state = 'pendiente')::int AS "pendingSessions",
   (cp.cp_session_limit - (
-    COUNT(a.app_id) FILTER (WHERE a.app_state IN ('realizada', 'asignada', 'confirmada'))::int
+    COUNT(a.app_id) FILTER (WHERE a.app_state IN ('pendiente', 'realizada', 'asignada', 'confirmada'))::int
   )) AS "availableSessions",
   ${NO_SHOW_SUBQUERY_SQL}`;
 
@@ -175,6 +179,7 @@ export class CarePackagesService {
     psychologistId: number,
     date: Date,
     slotTakenMessage: string,
+    allowExtraordinarySlot = false,
   ): Promise<{ day: string; time: string }> {
     const slotRange = toBogotaSlotRange(date, APPOINTMENT_DURATION_MINUTES);
     if (slotRange.crossesMidnight) {
@@ -190,8 +195,9 @@ export class CarePackagesService {
       [psychologistId, day, time],
     );
 
-    const free = await m.query<any[]>(
-      `SELECT 1 WHERE (
+    const scheduleBlockClause = allowExtraordinarySlot
+      ? ''
+      : `(
          EXISTS (
            SELECT 1 FROM schedule s
            WHERE s.psy_id = $1 AND s.sch_date = $2::date
@@ -210,7 +216,10 @@ export class CarePackagesService {
              AND ($2::date + r.srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
          )
        )
-       AND NOT EXISTS (
+       AND `;
+
+    const free = await m.query<any[]>(
+      `SELECT 1 WHERE ${scheduleBlockClause}NOT EXISTS (
          SELECT 1 FROM schedule_occupancy
          WHERE psy_id = $1 AND occ_date = $2::date
            AND (occ_date + occ_start_time) < ($2::date + $3::time + ($4 || ' minutes')::interval)
@@ -236,6 +245,16 @@ export class CarePackagesService {
     }
 
     return { day, time };
+  }
+
+  private async hasPsychologistAvailabilityNow(psychologistId: number): Promise<boolean> {
+    const slots = await this.schedule.findAvailability({
+      appointmentStart: new Date().toISOString(),
+      duration: APPOINTMENT_DURATION_MINUTES,
+      delayHours: AVAILABILITY_LOOKAHEAD_HOURS,
+      psychologistIds: String(psychologistId),
+    });
+    return Array.isArray(slots) && slots.length > 0;
   }
 
   private async insertScheduleOccupancy(
@@ -709,14 +728,16 @@ export class CarePackagesService {
 
   /**
    * Schedules an appointment inside an active care package.
+   * When `appDate` is omitted, creates a pending-confirmation request only if the
+   * treating psychologist currently has no available slots.
    */
   async scheduleAppointment(
     id: number,
     dto: SchedulePackageAppointmentDto,
     actor: { requesterId?: number; secretaryId?: number },
   ) {
-    const date = new Date(dto.appDate);
-    if (Number.isNaN(date.getTime()) || date <= new Date()) {
+    const date = dto.appDate ? new Date(dto.appDate) : null;
+    if (date && (Number.isNaN(date.getTime()) || date <= new Date())) {
       throw new BadRequestException('La fecha debe ser futura');
     }
 
@@ -730,7 +751,7 @@ export class CarePackagesService {
       const used = await m.query<any[]>(
         `SELECT COUNT(*)::int AS count
          FROM appointments
-         WHERE cp_id = $1 AND app_state IN ('realizada', 'asignada', 'confirmada')`,
+         WHERE cp_id = $1 AND app_state IN ('pendiente', 'realizada', 'asignada', 'confirmada')`,
         [id],
       );
 
@@ -741,11 +762,81 @@ export class CarePackagesService {
         });
       }
 
+      if (!date) {
+        const activePsy = await m.query<any[]>(
+          `SELECT p.psy_id
+           FROM psychologist p
+           JOIN person per ON per.per_id = p.psy_id
+           WHERE p.psy_id = $1 AND per.per_state = 'activo'`,
+          [p.psy_id],
+        );
+        if (!activePsy.length) {
+          throw new BadRequestException({
+            error: 'PSYCHOLOGIST_NOT_AVAILABLE',
+            message: 'El psicólogo tratante no se encuentra activo actualmente',
+          });
+        }
+
+        const existingPending = await m.query<any[]>(
+          `SELECT app_id
+           FROM appointments
+           WHERE cp_id = $1 AND app_state = 'pendiente'
+           LIMIT 1`,
+          [id],
+        );
+        if (existingPending.length) {
+          throw new ConflictException(PENDING_PACKAGE_APPOINTMENT_EXISTS_ERROR);
+        }
+
+        if (await this.hasPsychologistAvailabilityNow(p.psy_id)) {
+          throw new ConflictException(AVAILABILITY_EXISTS_ERROR);
+        }
+
+        const pendingApp = (
+          await m.query<any[]>(
+            `INSERT INTO appointments(
+               req_id,
+               app_patient_person_id,
+               app_patient_dependent_id,
+               psy_id,
+               sec_id,
+               app_date,
+               app_duration,
+               app_state,
+               app_type,
+               app_created_at,
+               cp_id,
+               app_kind
+             ) VALUES ($1, $2, $3, $4, $5, NULL, NULL, 'pendiente', $6, now(), $7, 'paquete')
+             RETURNING
+               app_id AS "appId",
+               app_date AS "appDate",
+               app_state AS "appState",
+               app_kind AS "appKind",
+               psy_id AS "psychologistId",
+               cp_id AS "carePackageId"`,
+            [
+              p.req_id,
+              p.cp_patient_person_id,
+              p.cp_patient_dependent_id,
+              p.psy_id,
+              actor.secretaryId ?? null,
+              p.app_type,
+              id,
+            ],
+          )
+        )[0];
+
+        return pendingApp;
+      }
+
+      const allowExtraordinary = Boolean(actor.secretaryId && dto.allowExtraordinarySlot);
       const { day, time } = await this.lockAndVerifySlotAvailability(
         m,
         p.psy_id,
         date,
         'La franja ya no está disponible',
+        allowExtraordinary,
       );
 
       const app = (
@@ -811,6 +902,13 @@ export class CarePackagesService {
         [id],
       );
       await m.query(
+        `UPDATE appointments
+         SET app_state = 'descartada',
+             app_discard_reason = 'Paquete de atención cerrado'
+         WHERE cp_id = $1 AND app_state = 'pendiente'`,
+        [id],
+      );
+      await m.query(
         `DELETE FROM schedule_occupancy
          WHERE app_id IN (
            SELECT app_id FROM appointments WHERE cp_id = $1 AND app_state = 'cancelada'
@@ -871,8 +969,8 @@ export class CarePackagesService {
     dto: ScheduleFollowUpValuationDto,
     requesterId: number,
   ) {
-    const date = new Date(dto.appDate);
-    if (Number.isNaN(date.getTime()) || date <= new Date()) {
+    const date = dto.appDate ? new Date(dto.appDate) : null;
+    if (date && (Number.isNaN(date.getTime()) || date <= new Date())) {
       throw new BadRequestException({
         error: 'INVALID_APPOINTMENT_DATE',
         message: 'La fecha de la nueva valoración debe ser posterior al momento actual',
@@ -905,15 +1003,59 @@ export class CarePackagesService {
         });
       }
 
+      const modality = dto.appType ?? p.app_type;
+      const reason = dto.appReason?.trim() || null;
+
+      if (!date) {
+        if (await this.hasPsychologistAvailabilityNow(p.psy_id)) {
+          throw new ConflictException(AVAILABILITY_EXISTS_ERROR);
+        }
+
+        const pendingApp = (
+          await m.query<any[]>(
+            `INSERT INTO appointments(
+               req_id,
+               app_patient_person_id,
+               app_patient_dependent_id,
+               psy_id,
+               sec_id,
+               app_date,
+               app_duration,
+               app_state,
+               app_type,
+               app_reason,
+               app_created_at,
+               cp_id,
+               app_kind
+             ) VALUES ($1, $2, $3, $4, NULL, NULL, NULL, 'pendiente', $5, $6, now(), NULL, 'valoracion')
+             RETURNING
+               app_id AS "appId",
+               app_date AS "appDate",
+               app_state AS "appState",
+               app_kind AS "appKind",
+               app_type AS "appType",
+               psy_id AS "psychologistId",
+               cp_id AS "carePackageId"`,
+            [
+              requesterId,
+              p.cp_patient_person_id,
+              p.cp_patient_dependent_id,
+              p.psy_id,
+              modality,
+              reason,
+            ],
+          )
+        )[0];
+
+        return pendingApp;
+      }
+
       const { day, time } = await this.lockAndVerifySlotAvailability(
         m,
         p.psy_id,
         date,
         'La franja horaria seleccionada ya no está disponible para su psicólogo tratante',
       );
-
-      const modality = dto.appType ?? p.app_type;
-      const reason = dto.appReason?.trim() || null;
 
       const app = (
         await m.query<any[]>(

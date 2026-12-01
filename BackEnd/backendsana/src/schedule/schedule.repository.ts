@@ -647,6 +647,7 @@ export class ScheduleRepository {
     appDate: Date;
     appDuration: number;
     appType?: 'presencial' | 'virtual';
+    allowExtraordinarySlot?: boolean;
   }): Promise<'assigned' | 'slot_taken' | 'not_assignable'> {
     return this.dataSource.transaction(async (manager) => {
       const appointments = await manager.query<
@@ -674,30 +675,32 @@ export class ScheduleRepository {
           [params.psyId, appDateStr],
         );
 
-        const hasAvailability = await manager.query<{ exists: boolean }[]>(
-          `SELECT EXISTS (
-           SELECT 1
-           FROM schedule
-           WHERE psy_id = $1
-             AND sch_date = $2::date
-             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
-             AND (sch_date + sch_start_time) <= ($2::date + $3::time)
-             AND (sch_date + sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
-         ) OR EXISTS (
-           SELECT 1
-           FROM schedule_recurring_blocks
-           WHERE psy_id = $1
-             AND srb_active = true
-             AND srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
-             AND srb_valid_from <= $2::date
-             AND (srb_valid_until IS NULL OR srb_valid_until >= $2::date)
-             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
-             AND ($2::date + srb_start_time) <= ($2::date + $3::time)
-             AND ($2::date + srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
-         ) AS exists`,
-          [params.psyId, appDateStr, appTimeStr, params.appDuration],
-        );
-        if (!hasAvailability[0]?.exists) return 'slot_taken';
+        if (!params.allowExtraordinarySlot) {
+          const hasAvailability = await manager.query<{ exists: boolean }[]>(
+            `SELECT EXISTS (
+             SELECT 1
+             FROM schedule
+             WHERE psy_id = $1
+               AND sch_date = $2::date
+               AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+               AND (sch_date + sch_start_time) <= ($2::date + $3::time)
+               AND (sch_date + sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
+           ) OR EXISTS (
+             SELECT 1
+             FROM schedule_recurring_blocks
+             WHERE psy_id = $1
+               AND srb_active = true
+               AND srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
+               AND srb_valid_from <= $2::date
+               AND (srb_valid_until IS NULL OR srb_valid_until >= $2::date)
+               AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+               AND ($2::date + srb_start_time) <= ($2::date + $3::time)
+               AND ($2::date + srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
+           ) AS exists`,
+            [params.psyId, appDateStr, appTimeStr, params.appDuration],
+          );
+          if (!hasAvailability[0]?.exists) return 'slot_taken';
+        }
 
         const occupiedConflict = await manager.query<{ exists: boolean }[]>(
           `SELECT EXISTS (
@@ -794,6 +797,7 @@ export class ScheduleRepository {
     psyId: number;
     appDate: Date;
     appDuration: number;
+    allowExtraordinarySlot?: boolean;
   }): Promise<'confirmed' | 'slot_taken'> {
     return this.dataSource.transaction(async (manager) => {
       const rows = await manager.query<{ psy_id: number | null; app_state: string }[]>(
@@ -835,28 +839,44 @@ export class ScheduleRepository {
         return 'slot_taken';
       }
 
-      const hasAvailability = await manager.query<{ exists: boolean }[]>(
-        `SELECT EXISTS (
-           SELECT 1 FROM schedule
-           WHERE psy_id = $1
-             AND sch_date = $2::date
-             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
-             AND (sch_date + sch_start_time) <= ($2::date + $3::time)
-             AND (sch_date + sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
-         ) OR EXISTS (
-           SELECT 1 FROM schedule_recurring_blocks
-           WHERE psy_id = $1
-             AND srb_active = true
-             AND srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
-             AND srb_valid_from <= $2::date
-             AND (srb_valid_until IS NULL OR srb_valid_until >= $2::date)
-             AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
-             AND ($2::date + srb_start_time) <= ($2::date + $3::time)
-             AND ($2::date + srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
-         ) AS exists`,
-        [params.psyId, appDateStr, appTimeStr, params.appDuration],
-      );
-      if (!hasAvailability[0]?.exists) return 'slot_taken';
+      if (!params.allowExtraordinarySlot) {
+        const hasAvailability = await manager.query<{ exists: boolean }[]>(
+          `SELECT EXISTS (
+             SELECT 1 FROM schedule
+             WHERE psy_id = $1
+               AND sch_date = $2::date
+               AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+               AND (sch_date + sch_start_time) <= ($2::date + $3::time)
+               AND (sch_date + sch_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
+           ) OR EXISTS (
+             SELECT 1 FROM schedule_recurring_blocks
+             WHERE psy_id = $1
+               AND srb_active = true
+               AND srb_day_of_week = EXTRACT(ISODOW FROM $2::date)
+               AND srb_valid_from <= $2::date
+               AND (srb_valid_until IS NULL OR srb_valid_until >= $2::date)
+               AND ($2::date + $3::time + ($4 || ' minutes')::interval)::date = $2::date
+               AND ($2::date + srb_start_time) <= ($2::date + $3::time)
+               AND ($2::date + srb_end_time) >= ($2::date + $3::time + ($4 || ' minutes')::interval)
+           ) AS exists`,
+          [params.psyId, appDateStr, appTimeStr, params.appDuration],
+        );
+        if (!hasAvailability[0]?.exists) {
+          if (appointment.app_state !== 'asignada') return 'slot_taken';
+          const alreadyReserved = await manager.query<{ exists: boolean }[]>(
+            `SELECT EXISTS (
+               SELECT 1 FROM schedule_occupancy
+               WHERE app_id = $1
+                 AND psy_id = $2
+                 AND occ_date = $3::date
+                 AND occ_start_time = $4::time
+                 AND occ_end_time = ($3::date + $4::time + ($5 || ' minutes')::interval)::time
+             ) AS exists`,
+            [params.appId, params.psyId, appDateStr, appTimeStr, params.appDuration],
+          );
+          if (!alreadyReserved[0]?.exists) return 'slot_taken';
+        }
+      }
 
       const occupiedConflict = await manager.query<{ exists: boolean }[]>(
         `SELECT EXISTS (

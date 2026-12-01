@@ -1,4 +1,4 @@
-import { IsDateString, IsInt, IsOptional, IsPositive } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsOptional, IsPositive } from 'class-validator';
 
 /** 
  * DTO for the secretary to confirm an appointment request.
@@ -17,4 +17,12 @@ export class ConfirmAppointmentDto {
   @IsInt()
   @IsPositive()
   appDuration?: number;
+
+  /**
+   * Allows the secretary to confirm an extraordinary slot agreed directly with the psychologist
+   * without requiring a previously published availability block.
+   */
+  @IsOptional()
+  @IsBoolean()
+  allowExtraordinarySlot?: boolean;
 }
