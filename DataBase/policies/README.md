@@ -23,8 +23,9 @@ policies/
 ```
 
 El nombre de cada archivo de `v1/` es el `pd_type`. El script
-`DataBase/scripts/generate-policy-seed.js` lee esos archivos y genera
-`DataBase/init-scripts/06-legal-v1-texts.sql`.
+`DataBase/scripts/generate-policy-seed.js` lee esos archivos y actualiza la
+sección generada de documentos legales dentro de
+`DataBase/init-scripts/02-inserts.sql`.
 
 | pd_type | Versión v1 | Origen |
 | :---- | :---- | :---- |
@@ -54,21 +55,19 @@ El nombre de cada archivo de `v1/` es el `pd_type`. El script
    `v2/`, y edita solo los `.md` de los textos que cambian. Borra de `v2/`
    los que no cambian.
 3. En `DataBase/scripts/generate-policy-seed.js`, agrega una entrada al final
-   de `RELEASES` con la carpeta, el nombre del SQL de salida (el siguiente
-   número libre de `init-scripts/`, por ejemplo `07-legal-v2-texts.sql`) y la
-   versión nueva de cada tipo incluido:
+   de `RELEASES` con la carpeta y la versión nueva de cada tipo incluido:
 
    ```js
    {
      folder: 'v2',
-     output: '07-legal-v2-texts.sql',
      versions: {
        privacy_policy: '1.1',
      },
    },
    ```
 
-4. Regenera el SQL desde la raíz del repositorio:
+4. Regenera la sección de políticas en `DataBase/init-scripts/02-inserts.sql`
+   desde la raíz del repositorio:
 
    ```bash
    node DataBase/scripts/generate-policy-seed.js
@@ -77,10 +76,10 @@ El nombre de cada archivo de `v1/` es el `pd_type`. El script
    El script falla si falta o sobra un archivo, si alguno está vacío o si
    contiene `$md$`.
 
-5. Revisa el SQL generado y ejecútalo primero en la base de desarrollo y
-   después en producción. Puede pegarse tal cual en el editor SQL de Neon.
-   Usa `ON CONFLICT (pd_type, pd_version) DO NOTHING`, así que correrlo dos
-   veces no duplica filas.
+5. Revisa el SQL actualizado en `02-inserts.sql` y ejecútalo primero en la base
+   de desarrollo y después en producción. Puede pegarse tal cual en el editor
+   SQL de Neon. Usa `ON CONFLICT (pd_type, pd_version) DO NOTHING`, así que
+   correrlo dos veces no duplica filas.
 6. Comprueba la carga:
 
    ```sql

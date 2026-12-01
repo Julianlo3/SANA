@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "0c7b57b4-0e31-4ad9-9f5e-7fcf90da438c",
     "name": "SANA Backend API — Batería Integral de Pruebas",
-    "description": "Colección integral de pruebas E2E para la API NestJS de SANA alineada con DataBase/init-scripts/01-schema-neon-new.sql y DataBase/seeds/seed-test-battery.sql.\n\nOrganizada por flujo funcional (00 a 11) + Matriz de Seguridad RBAC (12), con scripts automáticos de fechas futuras seguras, encadenamiento de IDs y aserciones pm.test().\n\nImporta junto a esta colección el entorno SANA.postman_environment.json y consulta BackEnd/backendsana/postman/README.md para la guía de tokens por rol.",
+    "description": "Colección integral de pruebas E2E para la API NestJS de SANA alineada con DataBase/init-scripts/01-schema.sql, DataBase/init-scripts/02-inserts.sql y DataBase/seeds/seed-test-battery.sql.\n\nOrganizada por flujo funcional (00 a 11) + Matriz de Seguridad RBAC (12), con scripts automáticos de fechas futuras seguras, encadenamiento de IDs y aserciones pm.test().\n\nImporta junto a esta colección el entorno SANA.postman_environment.json y consulta BackEnd/backendsana/postman/README.md para la guía de tokens por rol.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -11,15 +11,21 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Genera fechas futuras seguras (semana +3 desde el lunes actual) para evitar choques con seed-test-battery.sql",
+          "// Genera fechas futuras seguras (semana +3 desde el lunes actual en America/Bogota) para evitar choques con seed-test-battery.sql",
           "const now = new Date();",
+          "// Colombia (America/Bogota) es UTC-5 fijo todo el ano (sin horario de verano)",
+          "const bogotaNow = new Date(now.getTime() - 5 * 3600000);",
           "const pad = (n) => String(n).padStart(2, '0');",
           "const fmtDate = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;",
           "const addDays = (d, days) => new Date(d.getTime() + days * 86400000);",
+          "const yearsAgo = (years, extraDays = 0) => {",
+          "  const d = new Date(Date.UTC(bogotaNow.getUTCFullYear() - years, bogotaNow.getUTCMonth(), bogotaNow.getUTCDate() - extraDays));",
+          "  return fmtDate(d);",
+          "};",
           "",
-          "// Lunes de la semana actual en UTC",
-          "const dow = (now.getUTCDay() + 6) % 7; // 0=Lun..6=Dom",
-          "const mondayThisWeek = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - dow));",
+          "// Lunes de la semana actual en America/Bogota (evita salto de semana entre 19:00 y 23:59 hora Colombia)",
+          "const dow = (bogotaNow.getUTCDay() + 6) % 7; // 0=Lun..6=Dom",
+          "const mondayThisWeek = new Date(Date.UTC(bogotaNow.getUTCFullYear(), bogotaNow.getUTCMonth(), bogotaNow.getUTCDate() - dow));",
           "const w3Mon = addDays(mondayThisWeek, 21);",
           "const w3Tue = addDays(mondayThisWeek, 22);",
           "const w3Wed = addDays(mondayThisWeek, 23);",
@@ -39,9 +45,14 @@
           "pm.collectionVariables.set('futureBlockDate', fmtDate(w3Sat));",
           "pm.collectionVariables.set('recurringValidFrom', fmtDate(w4Mon));",
           "",
-          "// Rango de reportes (ultimos 30 dias)",
-          "pm.collectionVariables.set('reportStartDate', fmtDate(addDays(now, -30)));",
-          "pm.collectionVariables.set('reportEndDate', fmtDate(now));",
+          "// Fechas de nacimiento relativas (garantizan menores < 18 y adultos >= 18 en cualquier ano)",
+          "pm.collectionVariables.set('minorBirthdate', yearsAgo(10, 30));",
+          "pm.collectionVariables.set('minorBirthdate2', yearsAgo(9, 15));",
+          "pm.collectionVariables.set('adultBirthdate', yearsAgo(34, 45));",
+          "",
+          "// Rango de reportes (ultimos 30 dias en America/Bogota)",
+          "pm.collectionVariables.set('reportStartDate', fmtDate(addDays(bogotaNow, -30)));",
+          "pm.collectionVariables.set('reportEndDate', fmtDate(bogotaNow));",
           "",
           "// Sufijo unico por ejecucion para emails/documentos nuevos",
           "if (!pm.collectionVariables.get('runSuffix')) {",
@@ -182,6 +193,18 @@
     },
     {
       "key": "createdNewsId",
+      "value": ""
+    },
+    {
+      "key": "minorBirthdate",
+      "value": ""
+    },
+    {
+      "key": "minorBirthdate2",
+      "value": ""
+    },
+    {
+      "key": "adultBirthdate",
       "value": ""
     }
   ],
@@ -4046,7 +4069,7 @@
             "description": "Caso negativo: el solicitante o acudiente debe ser mayor de 18 años.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requesterName\": \"Menor Solicitante\",\n  \"requesterCardType\": \"TI\",\n  \"requesterIdentityDocument\": \"119900{{runSuffix}}\",\n  \"requesterContactNumber\": \"3101234567\",\n  \"requesterEmail\": \"menor.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"2014-05-10\",\n  \"requesterGender\": \"M\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"self\",\n  \"appType\": \"presencial\"\n}",
+              "raw": "{\n  \"requesterName\": \"Menor Solicitante\",\n  \"requesterCardType\": \"TI\",\n  \"requesterIdentityDocument\": \"119900{{runSuffix}}\",\n  \"requesterContactNumber\": \"3101234567\",\n  \"requesterEmail\": \"menor.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"{{minorBirthdate}}\",\n  \"requesterGender\": \"M\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"self\",\n  \"appType\": \"presencial\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4164,7 +4187,7 @@
             "description": "Caso negativo: la población vulnerable solo aplica cuando la cita es para la persona solicitante.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requesterName\": \"Madre Prueba {{runSuffix}}\",\n  \"requesterCardType\": \"CC\",\n  \"requesterIdentityDocument\": \"107576{{runSuffix}}\",\n  \"requesterContactNumber\": \"3101234567\",\n  \"requesterEmail\": \"madre.vuln.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"1988-03-15\",\n  \"requesterGender\": \"F\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"dependent\",\n  \"dependentName\": \"Hijo Prueba\",\n  \"dependentIdentityDocument\": \"119576{{runSuffix}}\",\n  \"dependentBirthdate\": \"2016-08-20\",\n  \"dependentGender\": \"M\",\n  \"relationshipId\": 1,\n  \"dependentTermsAccepted\": true,\n  \"appType\": \"presencial\",\n  \"vulnerabilities\": [\n    \"conflict_victim\"\n  ]\n}",
+              "raw": "{\n  \"requesterName\": \"Madre Prueba {{runSuffix}}\",\n  \"requesterCardType\": \"CC\",\n  \"requesterIdentityDocument\": \"107576{{runSuffix}}\",\n  \"requesterContactNumber\": \"3101234567\",\n  \"requesterEmail\": \"madre.vuln.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"1988-03-15\",\n  \"requesterGender\": \"F\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"dependent\",\n  \"dependentName\": \"Hijo Prueba\",\n  \"dependentIdentityDocument\": \"119576{{runSuffix}}\",\n  \"dependentBirthdate\": \"{{minorBirthdate}}\",\n  \"dependentGender\": \"M\",\n  \"relationshipId\": 1,\n  \"dependentTermsAccepted\": true,\n  \"appType\": \"presencial\",\n  \"vulnerabilities\": [\n    \"conflict_victim\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4401,7 +4424,7 @@
             "description": "Registra solicitud de dependiente en estado 'pendiente' (guarda dependentAppId).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requesterName\": \"Acudiente E2E {{runSuffix}}\",\n  \"requesterCardType\": \"CC\",\n  \"requesterIdentityDocument\": \"107572{{runSuffix}}\",\n  \"requesterContactNumber\": \"320720{{runSuffix}}\",\n  \"requesterEmail\": \"e2e.acudiente.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"1986-04-20\",\n  \"requesterGender\": \"F\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"dependent\",\n  \"dependentName\": \"Menor E2E {{runSuffix}}\",\n  \"dependentIdentityDocument\": \"119572{{runSuffix}}\",\n  \"dependentBirthdate\": \"2015-09-12\",\n  \"dependentGender\": \"M\",\n  \"relationshipId\": 1,\n  \"dependentTermsAccepted\": true,\n  \"appType\": \"presencial\",\n  \"appReason\": \"Acompañamiento escolar infantil (flujo E2E menor).\",\n  \"residenceZone\": \"Neiva, Huila\"\n}",
+              "raw": "{\n  \"requesterName\": \"Acudiente E2E {{runSuffix}}\",\n  \"requesterCardType\": \"CC\",\n  \"requesterIdentityDocument\": \"107572{{runSuffix}}\",\n  \"requesterContactNumber\": \"320720{{runSuffix}}\",\n  \"requesterEmail\": \"e2e.acudiente.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"1986-04-20\",\n  \"requesterGender\": \"F\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"dependent\",\n  \"dependentName\": \"Menor E2E {{runSuffix}}\",\n  \"dependentIdentityDocument\": \"119572{{runSuffix}}\",\n  \"dependentBirthdate\": \"{{minorBirthdate}}\",\n  \"dependentGender\": \"M\",\n  \"relationshipId\": 1,\n  \"dependentTermsAccepted\": true,\n  \"appType\": \"presencial\",\n  \"appReason\": \"Acompañamiento escolar infantil (flujo E2E menor).\",\n  \"residenceZone\": \"Neiva, Huila\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5484,7 +5507,7 @@
             "description": "Caso negativo (regla A1): un menor pertenece a un único acudiente; Dep 2 pertenece a Per 15.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valeria Ajena\",\n  \"identityDocument\": \"1190001002\",\n  \"birthdate\": \"2014-09-22\",\n  \"gender\": \"F\",\n  \"relationshipId\": 1\n}",
+              "raw": "{\n  \"name\": \"Valeria Ajena\",\n  \"identityDocument\": \"1190001002\",\n  \"birthdate\": \"{{minorBirthdate}}\",\n  \"gender\": \"F\",\n  \"relationshipId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5549,7 +5572,7 @@
             "description": "Caso negativo: el documento del menor no puede coincidir con el de Per 13 (1075601101).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Mismo Documento\",\n  \"identityDocument\": \"1075601101\",\n  \"birthdate\": \"2017-04-10\",\n  \"gender\": \"M\",\n  \"relationshipId\": 1\n}",
+              "raw": "{\n  \"name\": \"Mismo Documento\",\n  \"identityDocument\": \"1075601101\",\n  \"birthdate\": \"{{minorBirthdate2}}\",\n  \"gender\": \"M\",\n  \"relationshipId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5679,7 +5702,7 @@
             "description": "Registra un nuevo dependiente bajo la cuenta de Per 13 (guarda newDependentId) y valida elegibilidad para primera franja.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Lucía E2E López {{runSuffix}}\",\n  \"identityDocument\": \"119580{{runSuffix}}\",\n  \"birthdate\": \"2017-08-20\",\n  \"gender\": \"F\",\n  \"relationshipId\": 1\n}",
+              "raw": "{\n  \"name\": \"Lucía E2E López {{runSuffix}}\",\n  \"identityDocument\": \"119580{{runSuffix}}\",\n  \"birthdate\": \"{{minorBirthdate2}}\",\n  \"gender\": \"F\",\n  \"relationshipId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5748,7 +5771,7 @@
             "description": "Caso negativo: impide duplicar un dependiente ya registrado por el mismo acudiente.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Lucía E2E López {{runSuffix}}\",\n  \"identityDocument\": \"119580{{runSuffix}}\",\n  \"birthdate\": \"2017-08-20\",\n  \"gender\": \"F\",\n  \"relationshipId\": 1\n}",
+              "raw": "{\n  \"name\": \"Lucía E2E López {{runSuffix}}\",\n  \"identityDocument\": \"119580{{runSuffix}}\",\n  \"birthdate\": \"{{minorBirthdate2}}\",\n  \"gender\": \"F\",\n  \"relationshipId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6045,7 +6068,7 @@
           ]
         },
         {
-          "name": "05.21m [Secretaría] Marcar inasistencia en 1ra cita del dependiente (libera franja, priorCount=1) — 200",
+          "name": "05.21m [Secretaría] Intentar inasistencia en 1ra cita futura del dependiente — 400",
           "request": {
             "auth": {
               "type": "bearer",
@@ -6081,10 +6104,76 @@
                 "status"
               ]
             },
-            "description": "Marca no_asistio para liberar la franja pública y dejar al dependiente elegible para 2da solicitud con priorCount=1.",
+            "description": "Valida la ventana de gracia de 20 minutos: una cita futura no puede marcarse como no_asistio (NO_SHOW_TOO_EARLY).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"state\": \"no_asistio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error code is NO_SHOW_TOO_EARLY', function () {",
+                  "  pm.expect(pm.response.json().error).to.eql('NO_SHOW_TOO_EARLY');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.21m2 [Secretaría] Cancelar 1ra cita futura del dependiente (libera franja) — 200",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenSecretary}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/{{newDependentAppId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "{{newDependentAppId}}",
+                "status"
+              ]
+            },
+            "description": "Cancela la cita futura recién creada para liberar la franja pública de pruebas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state\": \"cancelada\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6108,7 +6197,7 @@
           ]
         },
         {
-          "name": "05.21n [Consultante] Segunda valoración del dependiente CON franja (priorCount > 0) — 400",
+          "name": "05.21n [Consultante] Segunda valoración del dependiente Dep 5 CON franja (priorCount > 0) — 400",
           "request": {
             "auth": {
               "type": "bearer",
@@ -6134,14 +6223,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/appointments/my-dependents/{{newDependentId}}/request",
+              "raw": "{{baseUrl}}/appointments/my-dependents/5/request",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "appointments",
                 "my-dependents",
-                "{{newDependentId}}",
+                "5",
                 "request"
               ]
             },
@@ -6175,7 +6264,7 @@
           ]
         },
         {
-          "name": "05.21o [Consultante] Segunda valoración del dependiente SIN franja (pendiente) — 201",
+          "name": "05.21o [Consultante] Segunda valoración del dependiente Dep 5 SIN franja (pendiente) — 201",
           "request": {
             "auth": {
               "type": "bearer",
@@ -6201,14 +6290,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/appointments/my-dependents/{{newDependentId}}/request",
+              "raw": "{{baseUrl}}/appointments/my-dependents/5/request",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "appointments",
                 "my-dependents",
-                "{{newDependentId}}",
+                "5",
                 "request"
               ]
             },
@@ -6603,6 +6692,110 @@
                   "pm.test('Error code is APPOINTMENT_NOT_CONFIRMED', function () {",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.error).to.eql('APPOINTMENT_NOT_CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.28 [Psicólogo] Marcar como realizada cita confirmada pasada (app_id=42) — 200",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPsychologist}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/42/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "42",
+                "complete"
+              ]
+            },
+            "description": "Caso positivo: App 42 está confirmada en el pasado reciente (ayer 15:00 Bogotá), cumpliendo now >= app_date."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Appointment 42 transitioned to realizada', function () {",
+                  "  pm.expect(pm.response.json().appState).to.eql('realizada');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.29 [Psicólogo 3 (Per 7)] Marcar inasistencia en cita confirmada pasada (app_id=43) — 200",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPsychologist3}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/43/no-show",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "appointments",
+                "43",
+                "no-show"
+              ]
+            },
+            "description": "Caso positivo: App 43 está confirmada en el pasado reciente (ayer 15:00 Bogotá), cumpliendo now >= app_date + 20 min."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Appointment 43 transitioned to no_asistio', function () {",
+                  "  pm.expect(pm.response.json().appState).to.eql('no_asistio');",
                   "});"
                 ]
               }
