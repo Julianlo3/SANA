@@ -38,6 +38,14 @@ describe('OWASP A09 – Security Logging and Monitoring Failures', () => {
       expect(content).toContain('logAccountStatusChange');
       expect(content).toContain('securityLogService');
     });
+
+    it('UsersService DEBE registrar intentos bloqueados de auto-modificación de roles por administrador', () => {
+      const servicePath = path.resolve(__dirname, '../../src/users/users.service.ts');
+      const content = fs.readFileSync(servicePath, 'utf-8');
+
+      expect(content).toContain('logSelfRoleModificationBlocked');
+      expect(content).toContain('ADMIN_CANNOT_MODIFY_OWN_ROLES');
+    });
   });
 
   describe('A09.3 – Los logs de seguridad previenen inyecciones', () => {

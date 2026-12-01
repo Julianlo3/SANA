@@ -339,6 +339,29 @@ export class UsersService {
     createdByUserId: number,
   ): Promise<UserResponse> {
     const email = dto.email.trim().toLowerCase();
+    const actorPerson = await this.personRepository.findOneBy({
+      perId: createdByUserId,
+    });
+    const matchesOwnEmail =
+      actorPerson?.perEmail?.trim().toLowerCase() === email;
+    const matchesOwnDocument =
+      actorPerson?.perIdentityDocument != null &&
+      String(actorPerson.perIdentityDocument).trim() ===
+        dto.identityDocument.trim();
+
+    if (matchesOwnEmail || matchesOwnDocument) {
+      await this.securityLogService.logSelfRoleModificationBlocked({
+        actorUserId: createdByUserId,
+        action: 'create',
+        requestedRoleIds: [dto.roleId],
+      });
+      throw new ForbiddenException({
+        error: 'ADMIN_CANNOT_MODIFY_OWN_ROLES',
+        message:
+          'Un administrador no puede asignar ni modificar roles sobre su propia cuenta. Otro administrador debe realizar este cambio.',
+      });
+    }
+
     const role = await this.findAssignableRoleOrFail(dto.roleId);
 
     const user = await this.dataSource.transaction(async (manager) => {
@@ -575,12 +598,33 @@ export class UsersService {
 
   /**
    * Updates a user.
+   * Prevents an administrator from modifying their own roles (Separation of Duties);
+   * another administrator must perform any role change on their account.
    * @param id The user ID.
    * @param dto The user data.
+   * @param actorPersonId The person ID of the authenticated administrator.
    * @returns The updated user.
+   * @throws ForbiddenException if the administrator attempts to modify their own roles.
    * @throws ConflictException if the user is archived (bloqueado).
    */
-  async update(id: number, dto: UpdateUserDto): Promise<UserResponse> {
+  async update(
+    id: number,
+    dto: UpdateUserDto,
+    actorPersonId: number,
+  ): Promise<UserResponse> {
+    if (id === actorPersonId && dto.roles !== undefined) {
+      await this.securityLogService.logSelfRoleModificationBlocked({
+        actorUserId: actorPersonId,
+        action: 'update',
+        requestedRoleIds: dto.roles.map((role) => role.roleId),
+      });
+      throw new ForbiddenException({
+        error: 'ADMIN_CANNOT_MODIFY_OWN_ROLES',
+        message:
+          'Un administrador no puede modificar sus propios roles. Otro administrador debe realizar este cambio.',
+      });
+    }
+
     const personCheck = await this.findByIdOrFail(id);
     if (personCheck.perState === 'bloqueado') {
       throw new ConflictException({

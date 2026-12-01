@@ -93,6 +93,25 @@ export class SecurityLogService {
   }
 
   /**
+   * Records a blocked attempt by an administrator to assign or modify their own roles
+   * (Separation of Duties / OWASP A01 privilege self-escalation prevention).
+   */
+  async logSelfRoleModificationBlocked(params: {
+    actorUserId: number;
+    action: 'create' | 'update';
+    requestedRoleIds: number[];
+  }): Promise<void> {
+    const { actorUserId, action, requestedRoleIds } = params;
+    const roleList =
+      requestedRoleIds.length > 0 ? requestedRoleIds.join(', ') : 'none';
+    await this.logSecurityEvent({
+      userId: actorUserId,
+      section: 'User Management',
+      message: `Admin ${actorUserId} blocked from modifying own roles via ${action} (requested roleIds: [${roleList}])`,
+    });
+  }
+
+  /**
    * Masks an email address for privacy / GDPR data minimization (e.g. j***@example.com).
    */
   private maskEmail(email: string): string {
