@@ -44,7 +44,9 @@ import { normalizeVulnerabilities } from '../users/vulnerabilities.js';
 import {
   APPOINTMENT_DURATION_MINUTES,
   APPOINTMENT_NOT_STARTED_ERROR,
+  AVAILABILITY_LOOKAHEAD_HOURS,
   NO_SHOW_TOO_EARLY_ERROR,
+  PACKAGE_PSYCHOLOGIST_MISMATCH_ERROR,
   hasAppointmentStarted,
   hasNoShowGracePeriodElapsed,
 } from './appointments.constants.js';
@@ -115,6 +117,10 @@ export class AppointmentsService {
       }
     }
 
+    const hasPublicAvailability = dto.appDate
+      ? false
+      : await this.hasPublicAvailabilityNow();
+
     let appId: number;
     try {
       appId = await this.repo.createRequest({
@@ -150,6 +156,7 @@ export class AppointmentsService {
             duration: APPOINTMENT_DURATION_MINUTES,
           }
           : null,
+        ...(hasPublicAvailability ? { hasPublicAvailability: true } : {}),
       });
     } catch (error) {
       if (
@@ -304,6 +311,10 @@ export class AppointmentsService {
       }
     }
 
+    const hasPublicAvailability = dto.appDate
+      ? false
+      : await this.hasPublicAvailabilityNow();
+
     const created = await this.repo.createRequestForExistingDependent({
       requesterId: authenticatedUser.personId,
       depId,
@@ -317,6 +328,7 @@ export class AppointmentsService {
           duration: APPOINTMENT_DURATION_MINUTES,
         }
         : null,
+      ...(hasPublicAvailability ? { hasPublicAvailability: true } : {}),
     });
 
     this.logger.log(
@@ -355,6 +367,19 @@ export class AppointmentsService {
     query: PublicScheduleAvailabilityQueryDto,
   ): Promise<PublicScheduleSlotDto[]> {
     return this.scheduleService.findPublicAvailability(query);
+  }
+
+  /**
+   * Checks whether at least one public valuation slot is currently available
+   * across active psychologists in the standard 30-day lookahead window.
+   */
+  private async hasPublicAvailabilityNow(): Promise<boolean> {
+    const slots = await this.scheduleService.findPublicAvailability({
+      appointmentStart: new Date().toISOString(),
+      duration: APPOINTMENT_DURATION_MINUTES,
+      delayHours: AVAILABILITY_LOOKAHEAD_HOURS,
+    });
+    return Array.isArray(slots) && slots.length > 0;
   }
 
   /**
@@ -495,11 +520,29 @@ export class AppointmentsService {
       });
     }
 
+    if (
+      appointment.carePackageId != null &&
+      appointment.psychologistId != null &&
+      appointment.psychologistId !== dto.psyId
+    ) {
+      throw new BadRequestException(PACKAGE_PSYCHOLOGIST_MISMATCH_ERROR);
+    }
+
     if (appointment.appState === 'asignada' && appointment.psychologistId !== dto.psyId) {
       throw new BadRequestException({
         error: 'PSYCHOLOGIST_ASSIGNMENT_MISMATCH',
         message: 'La cita asignada debe confirmarse con el psicólogo actualmente seleccionado',
       });
+    }
+
+    if (dto.allowExtraordinarySlot) {
+      const parsedDateMs = new Date(dto.appDate).getTime();
+      if (Number.isNaN(parsedDateMs) || parsedDateMs <= Date.now()) {
+        throw new BadRequestException({
+          error: 'INVALID_APPOINTMENT_DATE',
+          message: 'La fecha de la cita debe ser posterior al momento actual',
+        });
+      }
     }
 
     const effectiveDuration =
@@ -552,6 +595,7 @@ export class AppointmentsService {
       psyId: dto.psyId,
       appDate: new Date(dto.appDate),
       appDuration: effectiveDuration,
+      ...(dto.allowExtraordinarySlot ? { allowExtraordinarySlot: true } : {}),
     });
     if (!confirmed) {
       throw new ConflictException({
@@ -622,6 +666,25 @@ export class AppointmentsService {
         });
       }
 
+      // Si pertenece a un paquete de atención, debe asignarse al psicólogo tratante del paquete
+      if (
+        appointment.carePackageId != null &&
+        appointment.psychologistId != null &&
+        appointment.psychologistId !== dto.psyId
+      ) {
+        throw new BadRequestException(PACKAGE_PSYCHOLOGIST_MISMATCH_ERROR);
+      }
+
+      if (dto.allowExtraordinarySlot) {
+        const parsedDateMs = new Date(dto.appDate).getTime();
+        if (Number.isNaN(parsedDateMs) || parsedDateMs <= Date.now()) {
+          throw new BadRequestException({
+            error: 'INVALID_APPOINTMENT_DATE',
+            message: 'La fecha de la cita debe ser posterior al momento actual',
+          });
+        }
+      }
+
       const psychologist = (await this.repo.findPsychologists()).find(
         (option) => option.psyId === dto.psyId,
       );
@@ -632,13 +695,15 @@ export class AppointmentsService {
         });
       }
 
-      // Validar disponibilidad general del psicólogo
-      const hasAvailability = await this.scheduleService.checkPsychologistAvailability(dto.psyId);
-      if (!hasAvailability) {
-        throw new BadRequestException({
-          error: 'PSYCHOLOGIST_NO_GENERAL_AVAILABILITY',
-          message: 'El psicólogo no tiene disponibilidad general registrada en el sistema',
-        });
+      // Validar disponibilidad general del psicólogo (omitida cuando secretaría asigna una franja extraordinaria acordada)
+      if (!dto.allowExtraordinarySlot) {
+        const hasAvailability = await this.scheduleService.checkPsychologistAvailability(dto.psyId);
+        if (!hasAvailability) {
+          throw new BadRequestException({
+            error: 'PSYCHOLOGIST_NO_GENERAL_AVAILABILITY',
+            message: 'El psicólogo no tiene disponibilidad general registrada en el sistema',
+          });
+        }
       }
 
       // Validar que el psicólogo no sea asignado a su propia cita
@@ -649,11 +714,19 @@ export class AppointmentsService {
         });
       }
 
-      // Validar doble asignación al mismo psicólogo
-      if (appointment.appState === 'asignada' && appointment.psychologistId === dto.psyId) {
+      // Validar doble asignación idéntica al mismo psicólogo (permite cambiar de horario con el mismo psicólogo)
+      const isSameAssignedSlot =
+        appointment.appDate != null &&
+        new Date(appointment.appDate).getTime() === new Date(dto.appDate).getTime() &&
+        (dto.appType === undefined || dto.appType === appointment.appType);
+      if (
+        appointment.appState === 'asignada' &&
+        appointment.psychologistId === dto.psyId &&
+        isSameAssignedSlot
+      ) {
         throw new BadRequestException({
           error: 'ALREADY_ASSIGNED_TO_SAME_PSYCHOLOGIST',
-          message: 'La cita ya está asignada a este psicólogo. Use la opción de reasignación para cambiar a otro psicólogo.',
+          message: 'La cita ya está asignada a este psicólogo en el mismo horario. Seleccione otra franja o reasigne a otro psicólogo.',
         });
       }
 
@@ -674,6 +747,7 @@ export class AppointmentsService {
         appDate: new Date(dto.appDate),
         duration: effectiveDuration,
         appType: dto.appType,
+        ...(dto.allowExtraordinarySlot ? { allowExtraordinarySlot: true } : {}),
       });
       if (assignment === 'not_assignable') {
         throw new BadRequestException({

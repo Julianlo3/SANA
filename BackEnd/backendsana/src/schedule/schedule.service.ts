@@ -304,6 +304,7 @@ export class ScheduleService {
     psyId: number;
     appDate: Date;
     appDuration: number;
+    allowExtraordinarySlot?: boolean;
   }): Promise<boolean> {
     return (await this.repository.confirmWithSchedule(params)) === 'confirmed';
   }
@@ -320,6 +321,7 @@ export class ScheduleService {
     appDate: Date;
     duration: number;
     appType?: 'presencial' | 'virtual';
+    allowExtraordinarySlot?: boolean;
   }): Promise<'assigned' | 'slot_taken' | 'not_assignable'> {
     const result = await this.repository.assignAppointmentSlot({
       appId: params.appId,
@@ -328,6 +330,7 @@ export class ScheduleService {
       appDate: params.appDate,
       appDuration: params.duration,
       appType: params.appType,
+      ...(params.allowExtraordinarySlot ? { allowExtraordinarySlot: true } : {}),
     });
 
     return result;

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsDateString,
   IsInt,
@@ -110,8 +111,26 @@ export class RejectCarePackageDto {
 }
 
 export class SchedulePackageAppointmentDto {
-  @IsString()
-  appDate!: string;
+  /**
+   * ISO-8601 datetime selected from the treating psychologist's availability.
+   * May be omitted to create a pending-confirmation request only when the
+   * treating psychologist currently has no available slots.
+   */
+  @IsOptional()
+  @IsDateString(
+    {},
+    { message: 'appDate debe tener formato de fecha/hora válido (ISO)' },
+  )
+  appDate?: string;
+
+  /**
+   * Allows a secretary to schedule an extraordinary slot agreed directly with the
+   * treating psychologist without requiring a published availability block.
+   * Ignored for requester calls.
+   */
+  @IsOptional()
+  @IsBoolean()
+  allowExtraordinarySlot?: boolean;
 }
 
 export class CloseCarePackageDto {
@@ -126,12 +145,17 @@ export class CloseCarePackageDto {
  * with the same treating psychologist after completing a care package.
  */
 export class ScheduleFollowUpValuationDto {
-  /** ISO-8601 datetime selected from the treating psychologist's availability. */
+  /**
+   * ISO-8601 datetime selected from the treating psychologist's availability.
+   * May be omitted to create a pending-confirmation request only when the
+   * treating psychologist currently has no available slots.
+   */
+  @IsOptional()
   @IsDateString(
     {},
     { message: 'appDate debe tener formato de fecha/hora válido (ISO)' },
   )
-  appDate!: string;
+  appDate?: string;
 
   /** Modality of the new valuation appointment (defaults to the previous valuation's modality if omitted). */
   @IsOptional()

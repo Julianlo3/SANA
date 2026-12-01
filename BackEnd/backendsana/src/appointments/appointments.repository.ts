@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
-import { hasAppointmentStarted } from './appointments.constants.js';
+import {
+  AVAILABILITY_EXISTS_ERROR,
+  hasAppointmentStarted,
+} from './appointments.constants.js';
 import type { AcceptanceChannel } from '../policy/acceptance-channel.js';
 
 /**
@@ -715,6 +718,7 @@ export class AppointmentsRepository {
       appDate: Date;
       duration: number;
     } | null;
+    hasPublicAvailability?: boolean;
   }): Promise<DependentAppointmentCreatedRow> {
     return this.dataSource.transaction(async (manager) => {
       const ownershipRows = await manager.query<{
@@ -789,6 +793,18 @@ export class AppointmentsRepository {
         params.depId,
         manager,
       );
+
+      if (!params.slot && params.hasPublicAvailability) {
+        const priorCount = await this.countPriorAppointments(
+          params.requesterId,
+          params.depId,
+          undefined,
+          manager,
+        );
+        if (priorCount === 0) {
+          throw new ConflictException(AVAILABILITY_EXISTS_ERROR);
+        }
+      }
 
       const chosenSlot = params.slot
         ? await this.resolveFirstValuationSlot(
@@ -894,6 +910,7 @@ export class AppointmentsRepository {
       appDate: Date;
       duration: number;
     } | null;
+    hasPublicAvailability?: boolean;
   }): Promise<number> {
     return this.dataSource.transaction(async (manager) => {
       const requesterId = params.authenticatedPersonId
@@ -935,6 +952,18 @@ export class AppointmentsRepository {
         patientDependentId,
         manager,
       );
+
+      if (!params.slot && params.hasPublicAvailability) {
+        const priorCount = await this.countPriorAppointments(
+          requesterId,
+          patientDependentId,
+          undefined,
+          manager,
+        );
+        if (priorCount === 0) {
+          throw new ConflictException(AVAILABILITY_EXISTS_ERROR);
+        }
+      }
 
       const chosenSlot = params.slot
         ? await this.resolveFirstValuationSlot(
@@ -1625,7 +1654,7 @@ export class AppointmentsRepository {
          ) >= cp.cp_session_limit
          AND NOT EXISTS (
            SELECT 1 FROM appointments a
-           WHERE a.cp_id = cp.cp_id AND a.app_state IN ('asignada', 'confirmada')
+           WHERE a.cp_id = cp.cp_id AND a.app_state IN ('pendiente', 'asignada', 'confirmada')
          )`,
       [appId],
     );
