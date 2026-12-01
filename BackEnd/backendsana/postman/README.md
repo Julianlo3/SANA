@@ -11,8 +11,23 @@ Esta carpeta contiene la batería integral de pruebas E2E para validar todos los
 
 ## Preparación paso a paso
 
-### 1. Cargar los datos sintéticos en la base de pruebas
-Ejecuta primero el esquema [01-schema.sql](../../../DataBase/init-scripts/01-schema.sql) y las inserciones iniciales [02-inserts.sql](../../../DataBase/init-scripts/02-inserts.sql) (si la BD es nueva) y luego el seed de pruebas:
+### 1. Cargar o refrescar los datos sintéticos en la base de pruebas
+Para que todas las fechas (agenda futura, citas pasadas confirmadas `app_id = 42/43`, reportes de últimos 7/30/90 días y edades de menores) estén alineadas con el día de la prueba en `America/Bogota`, usa el script automatizado de reinicio:
+
+```powershell
+# BD recién creada (aplica 01-schema.sql + 02-inserts.sql + seed-test-battery.sql)
+node DataBase/scripts/reset-test-battery.js --yes --with-schema --url "$env:DATABASE_URL"
+
+# BD ya inicializada (trunca y recarga con fechas frescas de hoy en America/Bogota)
+node DataBase/scripts/reset-test-battery.js --yes --url "$env:DATABASE_URL"
+
+# Opcional: fijar una fecha determinista para depuración
+node DataBase/scripts/reset-test-battery.js --yes --ref-date 2026-12-01 --url "$env:DATABASE_URL"
+```
+
+> **Mapa automático de correos Auth0:** copia `DataBase/scripts/test-battery-emails.example.json` como `DataBase/scripts/test-battery-emails.local.json` (ignorado por Git). Al existir ese archivo, `reset-test-battery.js` re-aplica tus correos reales automáticamente tras cada recarga.
+
+Si prefieres ejecutarlo manualmente con `psql`, corre primero [01-schema.sql](../../../DataBase/init-scripts/01-schema.sql), luego [02-inserts.sql](../../../DataBase/init-scripts/02-inserts.sql) y finalmente [seed-test-battery.sql](../../../DataBase/seeds/seed-test-battery.sql):
 
 ```powershell
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "DataBase/seeds/seed-test-battery.sql"
@@ -82,4 +97,4 @@ UPDATE public.person SET per_email = 'tu.consultante2@gmail.com' WHERE per_id = 
 ## Notas sobre re-ejecución
 
 - La mayoría de las peticiones crean y limpian sus propios recursos usando un sufijo único (`runSuffix`) generado en `00.01`.
-- Las carpetas `06`, `07` y `08` modifican de forma controlada algunos registros sembrados para probar transiciones reales de estado (`app_id = 19`, `cp_id = 2`, `app_id = 33`, `cp_id = 3`). Si deseas volver a correr la batería completa desde cero con el estado inicial exacto, recarga [seed-test-battery.sql](../../../DataBase/seeds/seed-test-battery.sql) (descomentando el bloque `TRUNCATE` al inicio del archivo en tu BD de pruebas).
+- Las carpetas `05`, `06`, `07` y `08` modifican de forma controlada algunos registros sembrados para probar transiciones reales de estado (`app_id = 19`, `app_id = 42`, `app_id = 43`, `cp_id = 2`, `app_id = 33`, `cp_id = 3`). Si deseas volver a correr la batería completa desde cero con el estado inicial exacto y fechas actualizadas, ejecuta `node DataBase/scripts/reset-test-battery.js --yes`.
