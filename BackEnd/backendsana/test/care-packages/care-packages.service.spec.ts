@@ -204,6 +204,32 @@ describe('CarePackagesService', () => {
       expect(queryMock).not.toHaveBeenCalled();
     });
 
+    it('throws BadRequestException when suggesting a package on a confirmed valuation before its scheduled start time', async () => {
+      const { service, queryMock } = setup();
+      queryMock.mockResolvedValueOnce([
+        {
+          app_id: 1,
+          app_state: 'confirmada',
+          app_kind: 'valoracion',
+          app_date: new Date(Date.now() + 15 * 60_000),
+          psy_id: 10,
+          app_patient_person_id: 100,
+          app_patient_dependent_id: null,
+        },
+      ]);
+
+      await expect(
+        service.suggest(
+          { assessmentAppointmentId: 1, sessionLimit: 6, priority: 'alta' },
+          10,
+        ),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({ error: 'APPOINTMENT_NOT_STARTED_YET' }),
+      });
+      expect(queryMock).toHaveBeenCalledTimes(1);
+    });
+
     it('successfully creates suggestion with state sugerido and marks valuation as realizada', async () => {
       const { service, queryMock } = setup();
       queryMock
@@ -212,6 +238,7 @@ describe('CarePackagesService', () => {
             app_id: 1,
             app_state: 'confirmada',
             app_kind: 'valoracion',
+            app_date: new Date(Date.now() - 5 * 60_000),
             psy_id: 10,
             app_patient_person_id: 100,
             app_patient_dependent_id: null,

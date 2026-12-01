@@ -8,7 +8,11 @@ import {
 import { DataSource } from 'typeorm';
 import { ScheduleService } from '../schedule/schedule.service.js';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
-import { APPOINTMENT_DURATION_MINUTES } from '../appointments/appointments.constants.js';
+import {
+  APPOINTMENT_DURATION_MINUTES,
+  APPOINTMENT_NOT_STARTED_ERROR,
+  hasAppointmentStarted,
+} from '../appointments/appointments.constants.js';
 import {
   MAX_CARE_PACKAGE_SESSIONS,
   MIN_CARE_PACKAGE_SESSIONS,
@@ -68,7 +72,7 @@ export class CarePackagesService {
   ) {
     const a = (
       await m.query<any[]>(
-        `SELECT app_id, app_state, app_kind, psy_id, app_patient_person_id, app_patient_dependent_id, app_referred_to_psy_id
+        `SELECT app_id, app_state, app_kind, app_date, psy_id, app_patient_person_id, app_patient_dependent_id, app_referred_to_psy_id
          FROM appointments
          WHERE app_id = $1
          FOR UPDATE`,
@@ -299,6 +303,9 @@ export class CarePackagesService {
       );
 
       if (a.app_state === 'confirmada') {
+        if (!hasAppointmentStarted(a.app_date)) {
+          throw new BadRequestException(APPOINTMENT_NOT_STARTED_ERROR);
+        }
         await m.query(
           `UPDATE appointments SET app_state = 'realizada' WHERE app_id = $1`,
           [a.app_id],

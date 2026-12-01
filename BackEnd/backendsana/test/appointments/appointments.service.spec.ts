@@ -38,6 +38,7 @@ function setup() {
     discardByRequester: vi.fn().mockResolvedValue(true),
     confirm: vi.fn(),
     updateState: vi.fn().mockResolvedValue(true),
+    autoCompleteCarePackage: vi.fn().mockResolvedValue(undefined),
     recordAssignmentHistory: vi.fn().mockResolvedValue(undefined),
   };
   const scheduleService = {
@@ -1465,5 +1466,210 @@ describe('AppointmentsService dependent management and authenticated dependent r
         subject: 'Confirmación de tu cita psicológica - Fundación Dejando Huellas Felices',
       }),
     );
+  });
+});
+
+describe('AppointmentsService attendance timing validations', () => {
+  const scheduledStartIso = '2026-10-06T14:00:00.000Z';
+  const scheduledStartMs = Date.parse(scheduledStartIso);
+
+  it('rejects markAsCompleted before the scheduled start time or when appDate is missing', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(scheduledStartMs - 1);
+      const { service, repository } = setup();
+      repository.findById.mockResolvedValue({
+        appId: 42,
+        appState: 'confirmada',
+        psychologistId: 8,
+        appDate: scheduledStartIso,
+      });
+
+      await expect(service.markAsCompleted(42, 8)).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({ error: 'APPOINTMENT_NOT_STARTED_YET' }),
+      });
+      expect(repository.updateState).not.toHaveBeenCalled();
+
+      repository.findById.mockResolvedValueOnce({
+        appId: 43,
+        appState: 'confirmada',
+        psychologistId: 8,
+        appDate: null,
+      });
+      await expect(service.markAsCompleted(43, 8)).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({ error: 'APPOINTMENT_NOT_STARTED_YET' }),
+      });
+      expect(repository.updateState).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('allows markAsCompleted at the exact scheduled start time and afterwards', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(scheduledStartMs);
+      const { service, repository } = setup();
+      repository.findById
+        .mockResolvedValueOnce({
+          appId: 42,
+          appState: 'confirmada',
+          psychologistId: 8,
+          appDate: scheduledStartIso,
+        })
+        .mockResolvedValueOnce({
+          appId: 42,
+          appState: 'realizada',
+          psychologistId: 8,
+          appDate: scheduledStartIso,
+        });
+
+      await expect(service.markAsCompleted(42, 8)).resolves.toMatchObject({
+        appId: 42,
+        appState: 'realizada',
+      });
+      expect(repository.updateState).toHaveBeenCalledWith(42, 'realizada');
+      expect(repository.autoCompleteCarePackage).toHaveBeenCalledWith(42);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects markAsNoShow before 20 full minutes have elapsed since scheduled start', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, repository } = setup();
+      repository.findById.mockResolvedValue({
+        appId: 42,
+        appState: 'confirmada',
+        psychologistId: 8,
+        appDate: scheduledStartIso,
+      });
+
+      for (const offsetMs of [-60_000, 0, 19 * 60_000, 20 * 60_000 - 1]) {
+        vi.setSystemTime(scheduledStartMs + offsetMs);
+        await expect(service.markAsNoShow(42, 8)).rejects.toMatchObject({
+          status: 400,
+          response: expect.objectContaining({ error: 'NO_SHOW_TOO_EARLY' }),
+        });
+      }
+      expect(repository.updateState).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('allows markAsNoShow at exactly 20 minutes after start and without upper time limit', async () => {
+    vi.useFakeTimers();
+    try {
+      for (const offsetMs of [20 * 60_000, 40 * 60_000, 24 * 60 * 60_000]) {
+        vi.setSystemTime(scheduledStartMs + offsetMs);
+        const { service, repository } = setup();
+        repository.findById
+          .mockResolvedValueOnce({
+            appId: 42,
+            appState: 'confirmada',
+            psychologistId: 8,
+            appDate: scheduledStartIso,
+          })
+          .mockResolvedValueOnce({
+            appId: 42,
+            appState: 'no_asistio',
+            psychologistId: 8,
+            appDate: scheduledStartIso,
+          });
+
+        await expect(service.markAsNoShow(42, 8)).resolves.toMatchObject({
+          appId: 42,
+          appState: 'no_asistio',
+        });
+        expect(repository.updateState).toHaveBeenCalledWith(42, 'no_asistio');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('enforces the 20-minute no-show rule for secretary updateStatus while still allowing early cancellation', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(scheduledStartMs + 19 * 60_000);
+      const { service, repository } = setup();
+      repository.findById.mockResolvedValueOnce({
+        appId: 42,
+        appState: 'confirmada',
+        requesterId: 10,
+        appDate: scheduledStartIso,
+      });
+
+      await expect(
+        service.updateStatus(42, { state: 'no_asistio' }, 3),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({ error: 'NO_SHOW_TOO_EARLY' }),
+      });
+      expect(repository.updateState).not.toHaveBeenCalled();
+
+      // Early cancellation must still be allowed before the appointment starts
+      vi.setSystemTime(scheduledStartMs - 60 * 60_000);
+      repository.findById
+        .mockResolvedValueOnce({
+          appId: 42,
+          appState: 'confirmada',
+          requesterId: 10,
+          appDate: scheduledStartIso,
+        })
+        .mockResolvedValueOnce({
+          appId: 42,
+          appState: 'cancelada',
+          requesterId: 10,
+          appDate: scheduledStartIso,
+        });
+
+      await expect(
+        service.updateStatus(42, { state: 'cancelada' }, 3),
+      ).resolves.toMatchObject({ appState: 'cancelada' });
+      expect(repository.updateState).toHaveBeenCalledWith(42, 'cancelada');
+
+      // Secretary no_asistio succeeds at >= 20 minutes after start
+      vi.setSystemTime(scheduledStartMs + 20 * 60_000);
+      repository.findById
+        .mockResolvedValueOnce({
+          appId: 43,
+          appState: 'confirmada',
+          requesterId: 10,
+          appDate: scheduledStartIso,
+        })
+        .mockResolvedValueOnce({
+          appId: 43,
+          appState: 'no_asistio',
+          requesterId: 10,
+          appDate: scheduledStartIso,
+        });
+
+      await expect(
+        service.updateStatus(43, { state: 'no_asistio' }, 3),
+      ).resolves.toMatchObject({ appState: 'no_asistio' });
+      expect(repository.updateState).toHaveBeenCalledWith(43, 'no_asistio');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('maps APPOINTMENT_NOT_STARTED_YET from createReferral to BadRequestException', async () => {
+    const { service, repository } = setup();
+    repository.findPsychologists.mockResolvedValue([
+      { psyId: 9, name: 'Dra. Gómez', speciality: 'Clínica', licenseNumber: 101 },
+    ]);
+    repository.createReferral.mockRejectedValue(new Error('APPOINTMENT_NOT_STARTED_YET'));
+
+    await expect(
+      service.referAppointment(42, { targetPsychologistId: 9 }, 8),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: expect.objectContaining({ error: 'APPOINTMENT_NOT_STARTED_YET' }),
+    });
   });
 });

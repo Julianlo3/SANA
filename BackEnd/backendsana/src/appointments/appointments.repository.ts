@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
+import { hasAppointmentStarted } from './appointments.constants.js';
 import type { AcceptanceChannel } from '../policy/acceptance-channel.js';
 
 /**
@@ -2025,6 +2026,7 @@ export class AppointmentsRepository {
         app_state: string;
         app_kind: string;
         app_type: string;
+        app_date: Date | string | null;
         app_reason: string | null;
         psy_id: number | null;
         req_id: number;
@@ -2037,6 +2039,7 @@ export class AppointmentsRepository {
       app_state,
       app_kind,
       app_type,
+      app_date,
       app_reason,
       psy_id,
       req_id,
@@ -2061,6 +2064,9 @@ export class AppointmentsRepository {
       }
       if (!['confirmada', 'realizada'].includes(source.app_state)) {
         throw new Error('INVALID_APPOINTMENT_STATE');
+      }
+      if (source.app_state === 'confirmada' && !hasAppointmentStarted(source.app_date)) {
+        throw new Error('APPOINTMENT_NOT_STARTED_YET');
       }
       if (source.app_referred_to_psy_id !== null) {
         throw new Error('APPOINTMENT_ALREADY_REFERRED');

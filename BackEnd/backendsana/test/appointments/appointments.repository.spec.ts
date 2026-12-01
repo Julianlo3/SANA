@@ -484,6 +484,7 @@ describe('AppointmentsRepository.createReferral', () => {
           app_state: 'confirmada',
           app_kind: 'valoracion',
           app_type: 'virtual',
+          app_date: new Date(Date.now() - 5 * 60_000),
           app_reason: 'Ansiedad',
           psy_id: 8,
           req_id: 50,
@@ -552,6 +553,36 @@ describe('AppointmentsRepository.createReferral', () => {
         reason: 'Intento de bucle',
       }),
     ).rejects.toThrow('REFERRAL_LOOP_DETECTED');
+  });
+
+  it('throws APPOINTMENT_NOT_STARTED_YET when trying to refer a confirmed valuation before its scheduled start', async () => {
+    const { repository, manager } = createTransactionalRepository();
+    manager.query.mockResolvedValueOnce([
+      {
+        app_id: 10,
+        app_state: 'confirmada',
+        app_kind: 'valoracion',
+        app_type: 'virtual',
+        app_date: new Date(Date.now() + 30 * 60_000),
+        app_reason: 'Ansiedad',
+        psy_id: 8,
+        req_id: 50,
+        app_patient_person_id: 50,
+        app_patient_dependent_id: null,
+        app_referred_to_psy_id: null,
+      },
+    ]);
+
+    await expect(
+      repository.createReferral({
+        sourceAppId: 10,
+        psychologistId: 8,
+        targetPsychologistId: 9,
+        reason: 'Remisión anticipada',
+      }),
+    ).rejects.toThrow('APPOINTMENT_NOT_STARTED_YET');
+
+    expect(manager.query).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -41,7 +41,13 @@ import {
 import type { AuthenticatedUser } from '../auth/auth.interface.js';
 import { UserRole } from '../models/user-role.enum.js';
 import { normalizeVulnerabilities } from '../users/vulnerabilities.js';
-import { APPOINTMENT_DURATION_MINUTES } from './appointments.constants.js';
+import {
+  APPOINTMENT_DURATION_MINUTES,
+  APPOINTMENT_NOT_STARTED_ERROR,
+  NO_SHOW_TOO_EARLY_ERROR,
+  hasAppointmentStarted,
+  hasNoShowGracePeriodElapsed,
+} from './appointments.constants.js';
 
 const REQUESTER_ALREADY_REGISTERED_MESSAGE =
   'No se pudo asociar la solicitud con esos datos. Verifique el correo y documento, o inicie sesión si ya tiene una cuenta.';
@@ -772,6 +778,10 @@ export class AppointmentsService {
       });
     }
 
+    if (dto.state === 'no_asistio' && !hasNoShowGracePeriodElapsed(appointment.appDate)) {
+      throw new BadRequestException(NO_SHOW_TOO_EARLY_ERROR);
+    }
+
     const transitioned = await this.repo.updateState(appId, dto.state);
     if (!transitioned) {
       throw new ConflictException({
@@ -884,7 +894,7 @@ export class AppointmentsService {
    */
   async findByPsychologist(
     psychologistId: number,
-    state: 'confirmada' | 'realizada' | 'cancelada' = 'confirmada',
+    state: 'confirmada' | 'realizada' | 'cancelada' | 'no_asistio' = 'confirmada',
   ): Promise<AppointmentRow[]> {
     return this.repo.findByPsychologist(psychologistId, state);
   }
@@ -984,6 +994,10 @@ export class AppointmentsService {
       });
     }
 
+    if (!hasAppointmentStarted(appointment.appDate)) {
+      throw new BadRequestException(APPOINTMENT_NOT_STARTED_ERROR);
+    }
+
     const transitioned = await this.repo.updateState(appId, 'realizada');
     if (!transitioned) {
       throw new ConflictException({
@@ -1030,6 +1044,10 @@ export class AppointmentsService {
         error: 'APPOINTMENT_NOT_CONFIRMED',
         message: 'Solo se pueden registrar inasistencias en citas confirmadas',
       });
+    }
+
+    if (!hasNoShowGracePeriodElapsed(appointment.appDate)) {
+      throw new BadRequestException(NO_SHOW_TOO_EARLY_ERROR);
     }
 
     const transitioned = await this.repo.updateState(appId, 'no_asistio');
@@ -1143,6 +1161,9 @@ export class AppointmentsService {
           error: 'INVALID_APPOINTMENT_STATE',
           message: 'La valoración debe estar confirmada o realizada para poder remitirse',
         });
+      }
+      if (code === 'APPOINTMENT_NOT_STARTED_YET') {
+        throw new BadRequestException(APPOINTMENT_NOT_STARTED_ERROR);
       }
       if (code === 'APPOINTMENT_ALREADY_REFERRED') {
         throw new ConflictException({
