@@ -16,6 +16,7 @@ import type { ScheduleAvailabilitySlot } from './dto/schedule-availability-respo
 import type { ScheduleCalendarResponse } from './dto/schedule-calendar-response.dto.js';
 import type { PublicScheduleAvailabilityQueryDto } from './dto/public-schedule-availability-query.dto.js';
 import type { PublicScheduleSlotDto } from './dto/public-schedule-availability-response.dto.js';
+import { APPOINTMENT_DURATION_MINUTES } from '../appointments/appointments.constants.js';
 
 /**
  * Service for managing schedule blocks and recurring schedule blocks for psychologists.
@@ -232,7 +233,7 @@ export class ScheduleService {
     const rows = await this.repository.findAvailability({
       appointmentStart: query.appointmentStart,
       delayHours: query.delayHours,
-      duration: query.duration,
+      duration: query.duration ?? APPOINTMENT_DURATION_MINUTES,
       psychologistIds,
     });
     const slots = new Map<string, ScheduleAvailabilitySlot>();
@@ -266,7 +267,7 @@ export class ScheduleService {
     query: PublicScheduleAvailabilityQueryDto,
   ): Promise<PublicScheduleSlotDto[]> {
     const appointmentStart = query.appointmentStart ?? new Date().toISOString();
-    const duration = query.duration ?? 60;
+    const duration = query.duration ?? APPOINTMENT_DURATION_MINUTES;
     const delayHours = query.delayHours ?? 24;
 
     const rows = await this.repository.findAvailability({

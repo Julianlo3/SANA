@@ -11,9 +11,11 @@ export class AssignAppointmentDto {
   @IsDateString()
   appDate!: string;
 
+  /** Appointment duration in minutes (defaults to 40). */
+  @IsOptional()
   @IsInt()
   @IsPositive()
-  appDuration!: number;
+  appDuration?: number;
 
   /** Optional modality override (presencial or virtual) when assigning a schedule slot. */
   @IsOptional()

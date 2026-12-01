@@ -436,4 +436,29 @@ describe('ScheduleService', () => {
     expect(repository.createBlock).not.toHaveBeenCalled();
     expect(repository.createRecurringBlock).not.toHaveBeenCalled();
   });
+
+  it('defaults availability duration to 40 minutes when omitted in public and secretary queries', async () => {
+    const { service, repository } = setup();
+
+    await service.findPublicAvailability({
+      appointmentStart: '2026-10-06T05:00:00.000Z',
+      delayHours: 24,
+    });
+    expect(repository.findAvailability).toHaveBeenNthCalledWith(1, {
+      appointmentStart: '2026-10-06T05:00:00.000Z',
+      delayHours: 24,
+      duration: 40,
+    });
+
+    await service.findAvailability({
+      appointmentStart: '2026-10-06T05:00:00.000Z',
+      delayHours: 24,
+    });
+    expect(repository.findAvailability).toHaveBeenNthCalledWith(2, {
+      appointmentStart: '2026-10-06T05:00:00.000Z',
+      delayHours: 24,
+      duration: 40,
+      psychologistIds: undefined,
+    });
+  });
 });

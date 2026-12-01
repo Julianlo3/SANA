@@ -29,10 +29,26 @@ describe('toBogotaSlotRange', () => {
       endTimeStr: '23:30:00',
       crossesMidnight: false,
     });
+    expect(toBogotaSlotRange(new Date('2026-10-07T04:00:00.000Z'), 40)).toEqual({
+      dateStr: '2026-10-06',
+      startTimeStr: '23:00:00',
+      endDateStr: '2026-10-06',
+      endTimeStr: '23:40:00',
+      crossesMidnight: false,
+    });
   });
 
   it('flags slots ending at midnight or crossing into the next local day', () => {
-    // 23:00 -> 00:00 America/Bogota
+    // 23:20 -> 00:00 America/Bogota (40 min)
+    expect(toBogotaSlotRange(new Date('2026-10-07T04:20:00.000Z'), 40)).toMatchObject({
+      dateStr: '2026-10-06',
+      startTimeStr: '23:20:00',
+      endDateStr: '2026-10-07',
+      endTimeStr: '00:00:00',
+      crossesMidnight: true,
+    });
+
+    // 23:00 -> 00:00 America/Bogota (60 min)
     expect(toBogotaSlotRange(new Date('2026-10-07T04:00:00.000Z'), 60)).toMatchObject({
       dateStr: '2026-10-06',
       startTimeStr: '23:00:00',
@@ -193,25 +209,29 @@ describe('ScheduleRepository.assignAppointmentSlot', () => {
 });
 
 describe('ScheduleRepository.findAvailability', () => {
-  it('requires the complete appointment duration to fit within same-day local timestamps without midnight wraparound', async () => {
+  it('anchors generated slots to each psychologist availability block start and filters same-day bounds without midnight wraparound', async () => {
     const dataSource = { query: vi.fn().mockResolvedValue([]) };
     const repository = new ScheduleRepository(dataSource as never);
 
     await repository.findAvailability({
       appointmentStart: '2026-10-06T05:00:00.000Z',
-      duration: 60,
+      duration: 40,
       delayHours: 24,
       psychologistIds: [8],
     });
 
     const [sql, params] = dataSource.query.mock.calls[0] as [string, unknown[]];
-    expect(params).toEqual(['2026-10-06T05:00:00.000Z', 24, 60, [8]]);
-    expect(sql).toContain('WHERE local_end::date = local_start::date');
-    expect(sql).toContain('AND local_end > local_start');
-    expect(sql).toContain('AND (b.sch_date + b.sch_start_time) <= s.local_start');
-    expect(sql).toContain('AND (b.sch_date + b.sch_end_time) >= s.local_end');
-    expect(sql).toContain('AND (s.slot_date + r.srb_start_time) <= s.local_start');
-    expect(sql).toContain('AND (s.slot_date + r.srb_end_time) >= s.local_end');
+    expect(params).toEqual(['2026-10-06T05:00:00.000Z', 24, 40, [8]]);
+    expect(sql).toContain('FROM schedule b');
+    expect(sql).toContain('JOIN schedule_recurring_blocks r');
+    expect(sql).toContain('CROSS JOIN LATERAL generate_series(');
+    expect(sql).toContain('ab.block_start,');
+    expect(sql).toContain("ab.block_end - ($3 || ' minutes')::interval,");
+    expect(sql).toContain('SELECT DISTINCT');
+    expect(sql).toContain('WHERE cs.local_end::date = cs.slot_date');
+    expect(sql).toContain('AND cs.local_end > cs.local_start');
+    expect(sql).toContain('AND cs.start_at >= w.start_at');
+    expect(sql).toContain('AND cs.end_at <= w.end_at');
     expect(sql).toContain('AND (o.occ_date + o.occ_start_time) < s.local_end');
     expect(sql).toContain('AND (o.occ_date + o.occ_end_time) > s.local_start');
     expect(sql).toContain('SELECT s.slot_date AS "date", s.start_time AS "startTime"');
@@ -225,6 +245,27 @@ describe('ScheduleRepository.findAvailability', () => {
     expect(sql).not.toContain(
       "o.occ_start_time < ((s.start_at + ($3 || ' minutes')::interval) AT TIME ZONE 'America/Bogota')::time",
     );
+  });
+
+  it('returns an empty list without querying when duration or delayHours is non-positive', async () => {
+    const dataSource = { query: vi.fn() };
+    const repository = new ScheduleRepository(dataSource as never);
+
+    await expect(
+      repository.findAvailability({
+        appointmentStart: '2026-10-06T05:00:00.000Z',
+        duration: 0,
+        delayHours: 24,
+      }),
+    ).resolves.toEqual([]);
+    await expect(
+      repository.findAvailability({
+        appointmentStart: '2026-10-06T05:00:00.000Z',
+        duration: 40,
+        delayHours: 0,
+      }),
+    ).resolves.toEqual([]);
+    expect(dataSource.query).not.toHaveBeenCalled();
   });
 });
 

@@ -41,6 +41,7 @@ import {
 import type { AuthenticatedUser } from '../auth/auth.interface.js';
 import { UserRole } from '../models/user-role.enum.js';
 import { normalizeVulnerabilities } from '../users/vulnerabilities.js';
+import { APPOINTMENT_DURATION_MINUTES } from './appointments.constants.js';
 
 const REQUESTER_ALREADY_REGISTERED_MESSAGE =
   'No se pudo asociar la solicitud con esos datos. Verifique el correo y documento, o inicie sesión si ya tiene una cuenta.';
@@ -140,7 +141,7 @@ export class AppointmentsService {
         slot: dto.appDate
           ? {
             appDate: new Date(dto.appDate),
-            duration: 60,
+            duration: APPOINTMENT_DURATION_MINUTES,
           }
           : null,
       });
@@ -307,7 +308,7 @@ export class AppointmentsService {
       slot: dto.appDate
         ? {
           appDate: new Date(dto.appDate),
-          duration: 60,
+          duration: APPOINTMENT_DURATION_MINUTES,
         }
         : null,
     });
@@ -495,10 +496,15 @@ export class AppointmentsService {
       });
     }
 
+    const effectiveDuration =
+      appointment.appState === 'asignada'
+        ? (dto.appDuration ?? appointment.appDuration)
+        : (dto.appDuration ?? APPOINTMENT_DURATION_MINUTES);
+
     if (appointment.appState === 'asignada' && (
       !appointment.appDate ||
       new Date(appointment.appDate).getTime() !== new Date(dto.appDate).getTime() ||
-      appointment.appDuration !== dto.appDuration
+      (dto.appDuration !== undefined && appointment.appDuration !== dto.appDuration)
     )) {
       throw new BadRequestException({
         error: 'APPOINTMENT_SLOT_MISMATCH',
@@ -506,10 +512,19 @@ export class AppointmentsService {
       });
     }
 
-    if (!dto.appDuration) {
+    if (!effectiveDuration || effectiveDuration <= 0) {
       throw new BadRequestException({
         error: 'APPOINTMENT_DURATION_REQUIRED',
         message: 'La duración es obligatoria para confirmar la cita',
+      });
+    }
+    if (
+      appointment.appState === 'pendiente' &&
+      effectiveDuration !== APPOINTMENT_DURATION_MINUTES
+    ) {
+      throw new BadRequestException({
+        error: 'INVALID_APPOINTMENT_DURATION',
+        message: `La duración de las citas debe ser de ${APPOINTMENT_DURATION_MINUTES} minutos`,
       });
     }
     if (!(await this.repo.findPsychologists()).some((psychologist) => psychologist.psyId === dto.psyId)) {
@@ -530,7 +545,7 @@ export class AppointmentsService {
       secretaryUserId,
       psyId: dto.psyId,
       appDate: new Date(dto.appDate),
-      appDuration: dto.appDuration,
+      appDuration: effectiveDuration,
     });
     if (!confirmed) {
       throw new ConflictException({
@@ -636,6 +651,14 @@ export class AppointmentsService {
         });
       }
 
+      const effectiveDuration = dto.appDuration ?? APPOINTMENT_DURATION_MINUTES;
+      if (effectiveDuration !== APPOINTMENT_DURATION_MINUTES) {
+        throw new BadRequestException({
+          error: 'INVALID_APPOINTMENT_DURATION',
+          message: `La duración de las citas debe ser de ${APPOINTMENT_DURATION_MINUTES} minutos`,
+        });
+      }
+
       const oldPsyId = appointment.appState === 'asignada' ? appointment.psychologistId : null;
 
       const assignment = await this.scheduleService.assignAppointmentSlot({
@@ -643,7 +666,7 @@ export class AppointmentsService {
         secretaryUserId,
         psychologistId: dto.psyId,
         appDate: new Date(dto.appDate),
-        duration: dto.appDuration,
+        duration: effectiveDuration,
         appType: dto.appType,
       });
       if (assignment === 'not_assignable') {

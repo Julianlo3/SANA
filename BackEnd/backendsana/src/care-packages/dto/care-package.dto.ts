@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { APPOINTMENT_DURATION_MINUTES } from '../../appointments/appointments.constants.js';
 
 /**
  * Query parameters for package availability over a 30-day window.
@@ -20,12 +21,13 @@ export class CarePackageAvailabilityQueryDto {
   @IsDateString()
   appointmentStart!: string;
 
-  /** Appointment length in minutes. */
+  /** Appointment length in minutes; defaults to 40. */
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(480)
-  duration!: number;
+  duration?: number = APPOINTMENT_DURATION_MINUTES;
 
   /** Number of hours after the start time, up to 30 days. */
   @Type(() => Number)

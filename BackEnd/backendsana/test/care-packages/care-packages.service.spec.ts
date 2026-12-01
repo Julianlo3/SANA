@@ -392,7 +392,7 @@ describe('CarePackagesService', () => {
         ),
       ).rejects.toThrow(ConflictException);
     });
-    it('rejects scheduling a 23:00-00:00 Bogota slot that crosses midnight', async () => {
+    it('rejects scheduling a 23:20-00:00 Bogota 40-minute slot that crosses midnight', async () => {
       const { service, queryMock } = setup();
       queryMock
         .mockResolvedValueOnce([
@@ -409,7 +409,7 @@ describe('CarePackagesService', () => {
       await expect(
         service.scheduleAppointment(
           1,
-          { appDate: '2099-05-02T04:00:00.000Z' }, // 2099-05-01 23:00 Bogota
+          { appDate: '2099-05-02T04:20:00.000Z' }, // 2099-05-01 23:20 Bogota -> 00:00
           { requesterId: 42 },
         ),
       ).rejects.toMatchObject({
@@ -422,6 +422,48 @@ describe('CarePackagesService', () => {
           String(sql).includes('INSERT INTO schedule_occupancy'),
         ),
       ).toBe(false);
+    });
+
+    it('persists 40-minute duration in appointments and schedule_occupancy when booking a package session', async () => {
+      const { service, queryMock } = setup();
+      const futureDate = '2099-05-02T04:00:00.000Z'; // 2099-05-01 23:00-23:40 Bogota (fits same day)
+
+      queryMock
+        .mockResolvedValueOnce([
+          {
+            cp_id: 1,
+            cp_state: 'activo',
+            cp_session_limit: 4,
+            psy_id: 10,
+            req_id: 42,
+            cp_patient_person_id: 42,
+            cp_patient_dependent_id: null,
+            app_type: 'virtual',
+          },
+        ])
+        .mockResolvedValueOnce([{ count: 1 }])
+        .mockResolvedValueOnce([]) // advisory lock
+        .mockResolvedValueOnce([{ '?column?': 1 }]) // free slot check
+        .mockResolvedValueOnce([
+          {
+            appId: 77,
+            appDate: futureDate,
+            appKind: 'paquete',
+            carePackageId: 1,
+          },
+        ])
+        .mockResolvedValueOnce([]); // schedule_occupancy insert
+
+      const created = await service.scheduleAppointment(
+        1,
+        { appDate: futureDate },
+        { requesterId: 42 },
+      );
+
+      expect(created).toMatchObject({ appId: 77, appKind: 'paquete' });
+      expect(queryMock.mock.calls[3][1]).toEqual([10, '2099-05-01', '23:00:00', 40]);
+      expect(queryMock.mock.calls[4][1]).toContain(40);
+      expect(queryMock.mock.calls[5][1]).toEqual([10, 77, '2099-05-01', '23:00:00', 40]);
     });
   });
 
@@ -564,6 +606,9 @@ describe('CarePackagesService', () => {
         psychologistId: 10,
         carePackageId: null,
       });
+      expect(queryMock.mock.calls[6][1]).toEqual([10, '2099-05-01', '12:00:00', 40]);
+      expect(queryMock.mock.calls[7][1]).toContain(40);
+      expect(queryMock.mock.calls[8][1]).toEqual([10, 99, '2099-05-01', '12:00:00', 40]);
     });
   });
 });

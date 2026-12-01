@@ -1,4 +1,4 @@
-import { IsDateString, IsInt, IsPositive } from 'class-validator';
+import { IsDateString, IsInt, IsOptional, IsPositive } from 'class-validator';
 
 /** 
  * DTO for the secretary to confirm an appointment request.
@@ -12,7 +12,9 @@ export class ConfirmAppointmentDto {
   @IsDateString()
   appDate!: string;
 
+  /** Appointment duration in minutes (defaults to 40 for new pending appointments). */
+  @IsOptional()
   @IsInt()
   @IsPositive()
-  appDuration!: number;
+  appDuration?: number;
 }
