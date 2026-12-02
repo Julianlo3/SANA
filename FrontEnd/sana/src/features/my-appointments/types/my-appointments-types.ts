@@ -5,7 +5,11 @@ import type {
 } from "@/features/appointments/types/appointment-types";
 
 /** Appointment states accepted by the psychologist appointment endpoint. */
-export type MyAppointmentState = "confirmada" | "realizada" | "cancelada";
+export type MyAppointmentState =
+  | "confirmada"
+  | "realizada"
+  | "cancelada"
+  | "no_asistio";
 
 /**
  * Appointment data returned to the treating psychologist.

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, GitBranch, Lock, MapPin, Video } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
 import Button from "@/components/ui/button";
+import ExtraordinarySlotPicker from "../components/extraordinary-slot-picker";
 import AppointmentStateBadge from "../components/appointment-state-badge";
 import SlotPicker from "../components/slot-picker";
 import { useAppointmentDetail } from "../hooks/use-appointment-detail";
@@ -64,6 +65,9 @@ function Field({
  */
 export default function AppointmentDetailPage({ appointmentId }: Props) {
   const detail = useAppointmentDetail(appointmentId);
+  const [slotMode, setSlotMode] = useState<"published" | "extraordinary">(
+    "published",
+  );
   const { appointment } = detail;
   const streakByPsychologistId = useMemo(
     () =>
@@ -126,12 +130,18 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
   const isReferred = appointment.appState === "remitida";
   const isReferralAppointment =
     isReferred || appointment.referredFromAppId != null;
+  const isPackageAppointment = appointment.carePackageId !== null;
+  const hasFixedPsychologist =
+    isReferralAppointment || isPackageAppointment;
   const canAssign = isPending || isReferred || (isAssigned && detail.isChangingSlot);
   const canDiscard = isPending || isAssigned || isReferred;
   const ModeIcon = appointment.appType === "virtual" ? Video : MapPin;
   let assignmentHeading = "Asignar psicólogo y horario";
   if (isAssigned) {
     assignmentHeading = "Reasignar";
+    if (isPackageAppointment) {
+      assignmentHeading = "Cambiar horario de sesión del paquete";
+    }
     if (isReferralAppointment) {
       assignmentHeading = "Cambiar horario de la remisión";
     }
@@ -149,6 +159,63 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
   const selectedPsychologist = detail.selection?.slot.psychologists.find(
     (psychologist) => psychologist.id === detail.selection?.psychologistId,
   );
+  let assignmentDescription =
+    "Busca una franja publicada o registra un horario extraordinario acordado con el paciente y el psicólogo.";
+  if (isReferralAppointment) {
+    assignmentDescription = `Selecciona una fecha y franja para ${appointment.psychologistName ?? "el psicólogo destino"}.`;
+  } else if (isPackageAppointment) {
+    assignmentDescription = `Esta sesión debe permanecer con ${appointment.psychologistName ?? "el psicólogo tratante"}.`;
+  }
+
+  let schedulePicker = (
+    <ExtraordinarySlotPicker
+      key={appointment.appId}
+      defaultDate={defaultDate}
+      psychologistOptions={detail.psychologistOptions}
+      restrictedPsychologistId={
+        hasFixedPsychologist ? appointment.psychologistId : undefined
+      }
+      restrictedPsychologistName={appointment.psychologistName}
+      restrictedPsychologistRole={
+        isPackageAppointment
+          ? "Psicólogo tratante"
+          : "Psicólogo de la remisión"
+      }
+      selection={detail.selection}
+      onSelect={detail.setSelection}
+      disabled={detail.isWorking}
+    />
+  );
+  if (slotMode === "published") {
+    schedulePicker = (
+      <SlotPicker
+        key={`${appointment.appId}-${detail.availabilityReloadKey}`}
+        defaultDate={defaultDate}
+        selection={detail.selection}
+        onSelect={detail.setSelection}
+        streakByPsychologistId={streakByPsychologistId}
+        disabled={detail.isWorking}
+        restrictedPsychologistId={
+          hasFixedPsychologist ? appointment.psychologistId : undefined
+        }
+        restrictedPsychologistName={
+          hasFixedPsychologist ? appointment.psychologistName : undefined
+        }
+        restrictedPsychologistSpeciality={
+          hasFixedPsychologist ? targetPsychologist?.speciality : undefined
+        }
+      />
+    );
+  }
+  if (hasFixedPsychologist && appointment.psychologistId === null) {
+    schedulePicker = (
+      <InlineMessage tone="error">
+        No se pudo identificar el psicólogo que debe atender esta solicitud. No
+        es posible asignar otro profesional.
+      </InlineMessage>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-3xl">
       {backLink}
@@ -343,9 +410,7 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
               {assignmentHeading}
             </h2>
             <p className="mt-1 text-sm text-text-muted">
-              {isReferralAppointment
-                ? `Selecciona una fecha y franja disponible para ${appointment.psychologistName ?? "el psicólogo destino"}.`
-                : "Busca los horarios libres, elige la franja y el psicólogo. Si no hay ninguno, la solicitud sigue pendiente hasta que se libere un cupo."}
+              {assignmentDescription}
             </p>
 
             <div className="mt-4">
@@ -379,24 +444,33 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
                   </InlineMessage>
                 </div>
               )}
-              <SlotPicker
-                defaultDate={defaultDate}
-                selection={detail.selection}
-                onSelect={detail.setSelection}
-                streakByPsychologistId={streakByPsychologistId}
-                disabled={detail.isWorking}
-                restrictedPsychologistId={
-                  isReferralAppointment ? appointment.psychologistId : undefined
-                }
-                restrictedPsychologistName={
-                  isReferralAppointment ? appointment.psychologistName : undefined
-                }
-                restrictedPsychologistSpeciality={
-                  isReferralAppointment
-                    ? targetPsychologist?.speciality
-                    : undefined
-                }
-              />
+              <fieldset className="mb-4 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+                <legend className="sr-only">Tipo de horario</legend>
+                <Button
+                  variant={slotMode === "published" ? "brand-primary" : "secondary"}
+                  onClick={() => {
+                    setSlotMode("published");
+                    detail.setSelection(null);
+                  }}
+                  disabled={detail.isWorking}
+                >
+                  Horarios publicados
+                </Button>
+                <Button
+                  variant={
+                    slotMode === "extraordinary" ? "brand-primary" : "secondary"
+                  }
+                  onClick={() => {
+                    setSlotMode("extraordinary");
+                    detail.setSelection(null);
+                  }}
+                  disabled={detail.isWorking}
+                >
+                  Horario extraordinario
+                </Button>
+              </fieldset>
+
+              {schedulePicker}
             </div>
 
             {detail.selection && (
@@ -424,6 +498,21 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
                     : "Asignar"}
               </Button>
 
+              {isPending && detail.selection?.allowExtraordinarySlot && (
+                <Button
+                  variant="secondary"
+                  onClick={detail.confirmExtraordinary}
+                  disabled={
+                    detail.isWorking ||
+                    detail.selectedMode !== appointment.appType
+                  }
+                >
+                  {detail.isWorking
+                    ? "Confirmando…"
+                    : "Confirmar directamente (acuerdo previo)"}
+                </Button>
+              )}
+
               {isAssigned && (
                 <Button
                   variant="secondary"
@@ -434,6 +523,14 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
                 </Button>
               )}
             </div>
+            {isPending &&
+              detail.selection?.allowExtraordinarySlot &&
+              detail.selectedMode !== appointment.appType && (
+                <p className="mt-3 text-xs text-text-muted">
+                  La confirmación directa conserva la modalidad solicitada.
+                  Para cambiarla, asigna primero y confirma después.
+                </p>
+              )}
           </section>
         )}
 

@@ -95,10 +95,12 @@ export async function updateUser(
   const response = await httpClient.patch<ApiUser>(ENDPOINTS.user(id), {
     fullName: payload.fullName,
     phone: payload.contactNumber,
-    roles: payload.roles?.map((role) => ({
-      roleId: role.id,
-      active: role.isActive,
-    })),
+    ...(payload.roles !== undefined && {
+      roles: payload.roles.map((role) => ({
+        roleId: role.id,
+        active: role.isActive,
+      })),
+    }),
     professionalData: payload.professionalData,
   });
   return normalizeUser(response);

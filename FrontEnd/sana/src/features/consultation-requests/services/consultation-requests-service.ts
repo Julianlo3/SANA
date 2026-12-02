@@ -52,7 +52,7 @@ export async function fetchConsultantAvailability(
   const params = new URLSearchParams({
     appointmentStart,
     delayHours: "720",
-    duration: "60",
+    duration: "40",
   });
 
   return httpClient.get<ConsultantAvailabilitySlot[]>(

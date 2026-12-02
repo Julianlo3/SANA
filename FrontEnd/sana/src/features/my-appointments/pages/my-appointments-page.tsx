@@ -13,6 +13,7 @@ const FILTERS: { value: MyAppointmentState; label: string }[] = [
   { value: "confirmada", label: "Próximas" },
   { value: "realizada", label: "Realizadas" },
   { value: "cancelada", label: "Canceladas" },
+  { value: "no_asistio", label: "No asistieron" },
 ];
 
 /**
@@ -22,11 +23,12 @@ const EMPTY_TEXT: Record<MyAppointmentState, string> = {
   confirmada: "No tienes citas confirmadas por atender.",
   realizada: "Todavía no has realizado citas.",
   cancelada: "No tienes citas canceladas.",
+  no_asistio: "No tienes citas registradas como inasistencia.",
 };
 
 /** Renders psychologist appointments as cards with direct access to care records. */
 export default function MyAppointmentsPage() {
-  const { filter, changeFilter, appointments, isLoading, loadError } =
+  const { filter, changeFilter, appointments, isLoading, loadError, reload } =
     useMyAppointments();
 
   const isReady = !isLoading && !loadError;
@@ -63,6 +65,7 @@ export default function MyAppointmentsPage() {
             <MyAppointmentCard
               key={appointment.appId}
               appointment={appointment}
+              onNoShowComplete={reload}
             />
           ))}
         </div>

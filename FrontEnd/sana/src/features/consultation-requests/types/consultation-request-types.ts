@@ -50,6 +50,11 @@ type AppointmentDateSelection =
       /** Profile request flow, where a slot is assigned later. */
       appDateIdeal: null;
       appDate?: never;
+    }
+  | {
+      /** Omitted when no public availability exists and the request stays pending. */
+      appDate?: never;
+      appDateIdeal?: never;
     };
 
 /**

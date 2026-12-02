@@ -62,6 +62,8 @@ export type CarePackage = {
   completedSessions: number;
   /** Number of assigned or confirmed package sessions. */
   reservedSessions: number;
+  /** Number of package sessions waiting for a secretary to coordinate a slot. */
+  pendingSessions?: number;
   /** Number of sessions still available to book. */
   availableSessions?: number;
   /** Count of patient no-shows reported by the backend. */
@@ -156,8 +158,8 @@ export type RejectCarePackagePayload = {
  * the backend inherits the assessment's appointment mode.
  */
 export type CarePackageAppointmentPayload = {
-  /** Selected slot start as an ISO datetime. */
-  appDate: string;
+  /** Selected slot start; omitted when requesting secretary coordination. */
+  appDate?: string;
 };
 
 /** Availability slot offered by the treating psychologist for follow-up valuation. */
@@ -169,8 +171,8 @@ export type FollowUpValuationAvailabilitySlot =
 
 /** Payload for booking a post-package follow-up valuation. */
 export type ScheduleFollowUpValuationPayload = {
-  /** Selected slot start as an ISO datetime. */
-  appDate: string;
+  /** Selected slot start; omitted when requesting secretary coordination. */
+  appDate?: string;
   /** Optional appointment mode; omitted to inherit the previous valuation mode. */
   appType?: AppointmentMode;
   /** Optional note for the treating psychologist. */
@@ -181,10 +183,10 @@ export type ScheduleFollowUpValuationPayload = {
 export type ScheduleFollowUpValuationResult = {
   /** Newly created appointment identifier. */
   appId: number;
-  /** Confirmed appointment date and time. */
-  appDate: string;
+  /** Confirmed appointment date/time, or null while pending coordination. */
+  appDate: string | null;
   /** Appointment state returned by the backend. */
-  appState: "confirmada";
+  appState: "confirmada" | "pendiente";
   /** Follow-up assessments are not linked to a package. */
   appKind: "valoracion";
   /** Appointment mode, inherited or selected. */

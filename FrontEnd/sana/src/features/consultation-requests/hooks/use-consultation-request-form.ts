@@ -8,6 +8,7 @@ import { ApiError } from "@/types/api-types";
 import { scrollToFirstError } from "../lib/scroll-to-first-error";
 import { submitConsultationRequest } from "../services/consultation-requests-service";
 import { useGuardianRelationships } from "./use-guardian-relationships";
+import { useConsultantAvailability } from "./use-consultant-availability";
 import { buildSlotDateTime } from "@/lib/date/slot-datetime";
 import type {
   AppointmentMode,
@@ -233,11 +234,42 @@ export function useConsultationRequestForm(patientType: PatientType) {
   const relationshipCatalog = useGuardianRelationships(
     patientType === "dependent",
   );
+  const availability = useConsultantAvailability();
+  const reloadConsultantAvailability = availability.reload;
+  const [selectedSlot, setSelectedSlot] =
+    useState<ConsultantAvailabilitySlot | null>(null);
+  const canRequestWithoutSlot =
+    !availability.isLoading &&
+    !availability.error &&
+    availability.availableDays.size === 0;
+  const selectedSlotIsAvailable = Boolean(
+    selectedSlot &&
+      !availability.isLoading &&
+      !availability.error &&
+      availability
+        .slotsForDay(selectedSlot.date)
+        .some((slot) => slot.startTime === selectedSlot.startTime),
+  );
+  const validate = useCallback(
+    (values: RequestFormValues): RequestFormErrors => {
+      const requestErrors =
+        patientType === "dependent"
+          ? validateGuardianRequest(values)
+          : validateSelfRequest(values);
+      const currentErrors = { ...requestErrors };
+      if (canRequestWithoutSlot) {
+        delete currentErrors.appDate;
+      } else if (!selectedSlotIsAvailable) {
+        currentErrors.appDate = "Selecciona un horario disponible.";
+      }
+      return currentErrors;
+    },
+    [canRequestWithoutSlot, patientType, selectedSlotIsAvailable],
+  );
 
   const form = useForm<RequestFormValues>({
     initialValues: EMPTY_FORM,
-    validate:
-      patientType === "dependent" ? validateGuardianRequest : validateSelfRequest,
+    validate,
   });
 
   const [isSaving, setIsSaving] = useState(false);
@@ -405,9 +437,6 @@ export function useConsultationRequestForm(patientType: PatientType) {
   /**
    * Currently selected evaluation appointment slot.
    */
-  const [selectedSlot, setSelectedSlot] =
-    useState<ConsultantAvailabilitySlot | null>(null);
-
   /**
    * Stores the selected slot and updates the form's appointment datetime.
    * @param slot Selected availability slot, or null to clear it.
@@ -425,6 +454,11 @@ export function useConsultationRequestForm(patientType: PatientType) {
     [setValue],
   );
 
+  const reloadAvailability = useCallback(() => {
+    selectSlot(null);
+    reloadConsultantAvailability();
+  }, [reloadConsultantAvailability, selectSlot]);
+
   /**
    * Builds the API payload for the active request type.
    * @param submitted Validated form values.
@@ -438,8 +472,8 @@ export function useConsultationRequestForm(patientType: PatientType) {
       );
 
       if (patientType === "dependent") {
-        return {
-          patientType: "dependent",
+        const payload = {
+          patientType: "dependent" as const,
           requesterName: submitted.fullName.trim(),
           requesterCardType: submitted.documentType as CardType,
           requesterIdentityDocument: submitted.identityDocument.trim(),
@@ -457,13 +491,15 @@ export function useConsultationRequestForm(patientType: PatientType) {
           dependentTermsAccepted: submitted.hasAcceptedMinorDataPolicy,
           appType: submitted.appType as AppointmentMode,
           appReason: submitted.consultationReason.trim(),
-          appDate: submitted.appDate,
           residenceZone,
         };
+        return selectedSlotIsAvailable && submitted.appDate
+          ? { ...payload, appDate: submitted.appDate }
+          : payload;
       }
 
-      return {
-        patientType: "self",
+      const payload = {
+        patientType: "self" as const,
         requesterName: submitted.fullName.trim(),
         requesterCardType: submitted.documentType as CardType,
         requesterIdentityDocument: submitted.identityDocument.trim(),
@@ -474,12 +510,14 @@ export function useConsultationRequestForm(patientType: PatientType) {
         requesterTermsAccepted: submitted.hasAcceptedDataPolicy,
         appType: submitted.appType as AppointmentMode,
         appReason: submitted.consultationReason.trim(),
-        appDate: submitted.appDate,
         residenceZone,
         vulnerabilities: toVulnerabilities(submitted.vulnerablePopulation),
       };
+      return selectedSlotIsAvailable && submitted.appDate
+        ? { ...payload, appDate: submitted.appDate }
+        : payload;
     },
-    [patientType],
+    [patientType, selectedSlotIsAvailable],
   );
 
   /**
@@ -528,6 +566,14 @@ export function useConsultationRequestForm(patientType: PatientType) {
         return [];
       }
 
+      if (error.code === "AVAILABILITY_EXISTS") {
+        reloadAvailability();
+        setSubmitError(
+          "Ahora hay horarios disponibles. Actualizamos el calendario; selecciona una franja para continuar.",
+        );
+        return [];
+      }
+
       const mapped = mapServerErrors(error);
       const fields = Object.keys(mapped) as (keyof RequestFormValues)[];
       const packageErrorMessage = packageRequestErrorMessage(error);
@@ -556,6 +602,7 @@ export function useConsultationRequestForm(patientType: PatientType) {
     patientType,
     relationshipCatalog.relationships.length,
     relationshipCatalog.error,
+    reloadAvailability,
   ]);
 
   return {
@@ -583,5 +630,11 @@ export function useConsultationRequestForm(patientType: PatientType) {
     isRelationshipsLoading: relationshipCatalog.isLoading,
     relationshipsError: relationshipCatalog.error,
     reloadRelationships: relationshipCatalog.reload,
+    availableDays: availability.availableDays,
+    slotsForDay: availability.slotsForDay,
+    isAvailabilityLoading: availability.isLoading,
+    availabilityError: availability.error,
+    reloadAvailability,
+    canRequestWithoutSlot,
   };
 }

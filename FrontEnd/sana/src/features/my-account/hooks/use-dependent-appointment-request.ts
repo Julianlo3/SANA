@@ -119,6 +119,28 @@ export function getDependentBlockingMessage(
   );
 }
 
+function hasRequestValidationErrors(
+  hasFieldErrors: boolean,
+  canSelectFirstSlot: boolean,
+  canRequestWithoutSlot: boolean,
+  hasSelectedSlot: boolean,
+  hasAvailableSelectedSlot: boolean,
+): boolean {
+  return (
+    hasFieldErrors ||
+    (canSelectFirstSlot &&
+      !canRequestWithoutSlot &&
+      (!hasSelectedSlot || !hasAvailableSelectedSlot))
+  );
+}
+
+function selectedSlotHasExpired(
+  slot: ConsultantAvailabilitySlot | null,
+): boolean {
+  if (!slot) return false;
+  return Date.parse(buildSlotDateTime(slot.date, slot.startTime)) <= Date.now();
+}
+
 /** Manages dependent registration, eligibility, and valuation requests. */
 export function useDependentAppointmentRequest(
   profile: OwnProfile | null,
@@ -129,6 +151,7 @@ export function useDependentAppointmentRequest(
   onCreated: () => void,
 ) {
   const availability = useConsultantAvailability();
+  const reloadConsultantAvailability = availability.reload;
   const relationshipCatalog = useGuardianRelationships();
   const [mode, setMode] = useState<DependentRequestMode>(initialMode);
   const [selectedDependentId, setSelectedDependentId] = useState<number | null>(
@@ -196,6 +219,11 @@ export function useDependentAppointmentRequest(
         .slotsForDay(selectedSlot.date)
         .some((slot) => slot.startTime === selectedSlot.startTime),
   );
+  const canRequestWithoutSlot =
+    selectedDependent?.eligibility.canSelectFirstSlot === true &&
+    !availability.isLoading &&
+    !availability.error &&
+    availability.availableDays.size === 0;
   const requestErrors = useMemo(
     () => ({
       appType: validateAppointmentMode(appointmentMode, residenceDepartment),
@@ -203,6 +231,7 @@ export function useDependentAppointmentRequest(
       appDate:
         wasSubmitted &&
         selectedDependent?.eligibility.canSelectFirstSlot &&
+        !canRequestWithoutSlot &&
         !hasAvailableSelectedSlot
           ? "Selecciona un horario disponible para la valoración."
           : undefined,
@@ -213,6 +242,7 @@ export function useDependentAppointmentRequest(
       accepted,
       wasSubmitted,
       selectedDependent?.eligibility.canSelectFirstSlot,
+      canRequestWithoutSlot,
       hasAvailableSelectedSlot,
     ],
   );
@@ -233,6 +263,11 @@ export function useDependentAppointmentRequest(
     setSubmitError(null);
     setRegistrationNotice(null);
   }, []);
+
+  const reloadAvailability = useCallback(() => {
+    setSelectedSlot(null);
+    reloadConsultantAvailability();
+  }, [reloadConsultantAvailability]);
 
   const registerDependent = useCallback(async () => {
     setWasSubmitted(true);
@@ -311,22 +346,24 @@ export function useDependentAppointmentRequest(
       );
       return;
     }
+    if (blockedMessage) {
+      setSubmitError(blockedMessage);
+      return;
+    }
+    if (appointmentMode === "") return;
     if (
-      blockedMessage ||
-      Object.values(requestErrors).some(Boolean) ||
-      appointmentMode === "" ||
-      (selectedDependent.eligibility.canSelectFirstSlot &&
-        (!selectedSlot || !hasAvailableSelectedSlot))
+      hasRequestValidationErrors(
+        Object.values(requestErrors).some(Boolean),
+        selectedDependent.eligibility.canSelectFirstSlot,
+        canRequestWithoutSlot,
+        selectedSlot !== null,
+        hasAvailableSelectedSlot,
+      )
     ) {
-      if (blockedMessage) setSubmitError(blockedMessage);
       return;
     }
 
-    if (
-      selectedSlot &&
-      Date.parse(buildSlotDateTime(selectedSlot.date, selectedSlot.startTime)) <=
-        Date.now()
-    ) {
+    if (selectedSlotHasExpired(selectedSlot)) {
       setSelectedSlot(null);
       return;
     }
@@ -335,7 +372,9 @@ export function useDependentAppointmentRequest(
     try {
       await requestDependentAppointment(selectedDependent.depId, {
         appType: appointmentMode,
-        ...(selectedDependent.eligibility.canSelectFirstSlot && selectedSlot
+        ...(selectedDependent.eligibility.canSelectFirstSlot &&
+        selectedSlot &&
+        hasAvailableSelectedSlot
           ? {
               appDate: buildSlotDateTime(
                 selectedSlot.date,
@@ -348,6 +387,9 @@ export function useDependentAppointmentRequest(
       });
       onCreated();
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.code === "AVAILABILITY_EXISTS") {
+        reloadAvailability();
+      }
       setSubmitError(
         appointmentRequestErrorMessage(
           error,
@@ -365,9 +407,11 @@ export function useDependentAppointmentRequest(
     requestErrors,
     selectedSlot,
     hasAvailableSelectedSlot,
+    canRequestWithoutSlot,
     appointmentMode,
     reason,
     onCreated,
+    reloadAvailability,
   ]);
 
   return {
@@ -401,7 +445,8 @@ export function useDependentAppointmentRequest(
     availabilityError: availability.error,
     availableDays: availability.availableDays,
     slotsForDay: availability.slotsForDay,
-    reloadAvailability: availability.reload,
+    canRequestWithoutSlot,
+    reloadAvailability,
     selectedSlot,
     setSelectedSlot,
     appointmentMode,

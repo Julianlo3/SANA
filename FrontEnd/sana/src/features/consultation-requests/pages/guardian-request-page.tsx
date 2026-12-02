@@ -22,6 +22,7 @@ import EvaluationAppointmentSection from "../components/evaluation-appointment-s
 import ResidenceFields from "../components/residence-fields";
 import ValidatedSelectField from "../components/validated-select-field";
 import { useConsultationRequestForm } from "../hooks/use-consultation-request-form";
+import { getRequestSubmitLabel } from "../lib/request-submit-label";
 import { scrollToFirstError } from "../lib/scroll-to-first-error";
 import {
   validateFullName,
@@ -138,6 +139,18 @@ function getStep1Failed(values: RequestFormValues): string[] {
   return checks.filter(([, error]) => error).map(([label]) => label);
 }
 
+function getStepSummary(
+  step: 1 | 2,
+  step1Attempted: boolean,
+  values: RequestFormValues,
+  errorSummary: string[],
+): string[] {
+  if (step !== 1 || !step1Attempted) return errorSummary;
+
+  const step1Failed = getStep1Failed(values);
+  return step1Failed.length > 0 ? step1Failed : errorSummary;
+}
+
 /**
  * Renders the guardian request form for a dependent.
  * @returns The guardian request page.
@@ -167,12 +180,21 @@ export default function GuardianRequestPage() {
     toggleMinorDataPolicy,
     selectedSlot,
     setSelectedSlot,
+    availableDays,
+    slotsForDay,
+    isAvailabilityLoading,
+    availabilityError,
+    reloadAvailability,
+    canRequestWithoutSlot,
     send,
   } = useConsultationRequestForm("dependent");
 
-  const step1Failed = step1Attempted ? getStep1Failed(values) : [];
-  const summary =
-    step === 1 && step1Failed.length > 0 ? step1Failed : errorSummary;
+  const summary = getStepSummary(step, step1Attempted, values, errorSummary);
+  const submitButtonLabel = getRequestSubmitLabel(
+    isSaving,
+    canRequestWithoutSlot,
+    guardianForm.submit,
+  );
 
   /**
    * Validates the first step and advances when all its fields are valid.
@@ -572,9 +594,10 @@ export default function GuardianRequestPage() {
                 />
 
                 <p className="rounded-xl bg-primary-soft/40 p-4 text-sm text-text-muted">
-                  Una vez enviada la solicitud, se asignará una cita en el
-                  menor tiempo posible. Te contactaremos por correo o teléfono
-                  para confirmar la fecha y hora.
+                  Si eliges un horario disponible, te contactaremos para
+                  confirmar la cita. Si no hay horarios, la solicitud del menor
+                  quedará pendiente y secretaría coordinará contigo una fecha y
+                  hora.
                 </p>
               </fieldset>
 
@@ -582,6 +605,12 @@ export default function GuardianRequestPage() {
                 selectedSlot={selectedSlot}
                 onSelect={setSelectedSlot}
                 error={errors.appDate}
+                availableDays={availableDays}
+                slotsForDay={slotsForDay}
+                isLoading={isAvailabilityLoading}
+                loadError={availabilityError}
+                reload={reloadAvailability}
+                canRequestWithoutSlot={canRequestWithoutSlot}
                 disabled={isSaving}
               />
 
@@ -626,8 +655,11 @@ export default function GuardianRequestPage() {
                 <Button variant="secondary" onClick={() => setStep(1)}>
                   {guardianForm.previousStep}
                 </Button>
-                <Button onClick={handleSend} disabled={isSaving}>
-                  {isSaving ? "Enviando…" : guardianForm.submit}
+                <Button
+                  onClick={handleSend}
+                  disabled={isSaving || isAvailabilityLoading}
+                >
+                  {submitButtonLabel}
                 </Button>
               </>
             )}

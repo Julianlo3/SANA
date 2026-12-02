@@ -31,6 +31,7 @@ const STATE_ACCENT: Record<AppointmentState, string> = {
   confirmada: "#2e9b6a",
   realizada: "#134176",
   cancelada: "#eb5886",
+  no_asistio: "#A1441F",
   descartada: "#9ca3af",
   remitida: "#2B52B2",
 };

@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requiresProfessionalData } from "@/config/roles";
 import { useForm } from "@/hooks/use-form";
-import { ApiError } from "@/types/api-types";
+import { getUserMutationErrorMessage } from "../lib/user-error-message";
 import { createUser } from "../services/users-service";
 import {
   validateUserForm,
@@ -88,9 +88,7 @@ export function useUserCreateForm() {
       router.push("/usuarios");
     } catch (error: unknown) {
       setSubmitError(
-        error instanceof ApiError
-          ? error.message
-          : "No pudimos crear la cuenta.",
+        getUserMutationErrorMessage(error, "No pudimos crear la cuenta."),
       );
     } finally {
       setIsSaving(false);

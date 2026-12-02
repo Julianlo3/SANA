@@ -116,6 +116,22 @@ describe("my care packages section", () => {
     ).toBeTruthy();
   });
 
+  it("shows package sessions waiting for secretary coordination", async () => {
+    mocks.listMyCarePackages.mockResolvedValue([
+      {
+        ...createPackage(1, "activo"),
+        completedSessions: 2,
+        reservedSessions: 1,
+        pendingSessions: 1,
+      },
+    ]);
+
+    render(<MyCarePackagesSection />);
+    expect(
+      await screen.findByText(/1 sesión está pendiente de coordinación/),
+    ).toBeTruthy();
+  });
+
   it("does not offer follow-up for a patient with another active package", async () => {
     mocks.listMyCarePackages.mockResolvedValue([
       createPackage(1, "activo"),

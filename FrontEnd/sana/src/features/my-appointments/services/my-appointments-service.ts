@@ -36,3 +36,17 @@ export async function getAppointmentClinicalNotes(
     ENDPOINTS.clinicalNotesForAppointment(appointmentId),
   );
 }
+
+/**
+ * Marks a confirmed appointment as a no-show.
+ * @param appointmentId Appointment identifier.
+ * @returns A promise resolving when the state change is saved.
+ */
+export async function markAppointmentNoShow(
+  appointmentId: number,
+): Promise<void> {
+  await httpClient.patch<void>(
+    ENDPOINTS.appointmentNoShow(appointmentId),
+    {},
+  );
+}

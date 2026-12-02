@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ClipboardCheck,
   Clock,
@@ -18,7 +18,11 @@ import {
   formatDateTime,
 } from "@/features/appointments/lib/appointment-format";
 import { ApiError } from "@/types/api-types";
-import { getAppointmentClinicalNotes } from "../services/my-appointments-service";
+import {
+  getAppointmentClinicalNotes,
+  markAppointmentNoShow,
+} from "../services/my-appointments-service";
+import { getNoShowAvailableAt } from "../lib/appointment-actions";
 import type {
   AppointmentClinicalNote,
   MyAppointment,
@@ -29,6 +33,7 @@ import type {
  */
 type Props = {
   readonly appointment: MyAppointment;
+  readonly onNoShowComplete: () => void;
 };
 
 /**
@@ -37,7 +42,10 @@ type Props = {
  * @param props Component properties.
  * @returns The appointment card component.
  */
-export default function MyAppointmentCard({ appointment }: Props) {
+export default function MyAppointmentCard({
+  appointment,
+  onNoShowComplete,
+}: Props) {
   const ModeIcon = appointment.appType === "virtual" ? Video : MapPin;
   const canRecord = appointment.appState === "confirmada";
   const canRefer =
@@ -52,6 +60,29 @@ export default function MyAppointmentCard({ appointment }: Props) {
   const [isLoadingNotes, setIsLoadingNotes] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [isReferModalOpen, setIsReferModalOpen] = useState(false);
+  const [isMarkingNoShow, setIsMarkingNoShow] = useState(false);
+  const [noShowError, setNoShowError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const noShowAvailableAt = getNoShowAvailableAt(appointment.appDate);
+  const canMarkNoShow =
+    appointment.appState === "confirmada" &&
+    noShowAvailableAt !== null &&
+    now >= noShowAvailableAt;
+
+  useEffect(() => {
+    if (appointment.appState !== "confirmada" || noShowAvailableAt === null) {
+      return;
+    }
+
+    const remaining = noShowAvailableAt - now;
+    if (remaining <= 0) return;
+
+    const timeout = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(remaining, 2_147_000_000),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [appointment.appState, noShowAvailableAt, now]);
 
   let clinicalNotesButtonLabel: string;
   if (isLoadingNotes) {
@@ -86,6 +117,33 @@ export default function MyAppointmentCard({ appointment }: Props) {
       setAreNotesVisible(false);
     } finally {
       setIsLoadingNotes(false);
+    }
+  }
+
+  async function markAsNoShow() {
+    if (
+      !canMarkNoShow ||
+      isMarkingNoShow ||
+      !window.confirm(
+        "¿Confirmas que el consultante no asistió a esta cita? Esta acción no se puede deshacer.",
+      )
+    ) {
+      return;
+    }
+
+    setIsMarkingNoShow(true);
+    setNoShowError(null);
+    try {
+      await markAppointmentNoShow(appointment.appId);
+      onNoShowComplete();
+    } catch (error: unknown) {
+      setNoShowError(
+        error instanceof ApiError
+          ? error.message
+          : "No pudimos registrar la inasistencia. Intenta de nuevo.",
+      );
+    } finally {
+      setIsMarkingNoShow(false);
     }
   }
 
@@ -165,7 +223,28 @@ export default function MyAppointmentCard({ appointment }: Props) {
             Remitir
           </button>
         )}
+        {canRecord && (
+          <button
+            type="button"
+            onClick={markAsNoShow}
+            disabled={!canMarkNoShow || isMarkingNoShow}
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-bold text-text-muted transition hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isMarkingNoShow ? "Registrando…" : "No asistió"}
+          </button>
+        )}
       </div>
+
+      {canRecord && !canMarkNoShow && (
+        <p className="mt-2 text-xs text-text-subtle">
+          Disponible 20 minutos después de la hora programada.
+        </p>
+      )}
+      {noShowError && (
+        <p role="alert" className="mt-2 text-xs text-danger">
+          {noShowError}
+        </p>
+      )}
 
       {appointment.appState === "realizada" && (
         <div className="mt-4">

@@ -66,4 +66,18 @@ describe("getCurrentUser backend availability", () => {
     );
     expect(mocks.redirect).toHaveBeenCalledWith("/servicio-no-disponible");
   });
+
+  it("logs out rejected accounts before showing the restricted-access page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 403 })),
+    );
+
+    await expect(getCurrentUser()).rejects.toThrow(
+      "NEXT_REDIRECT:/auth/logout?returnTo=%2Facceso-restringido",
+    );
+    expect(mocks.redirect).toHaveBeenCalledWith(
+      "/auth/logout?returnTo=%2Facceso-restringido",
+    );
+  });
 });

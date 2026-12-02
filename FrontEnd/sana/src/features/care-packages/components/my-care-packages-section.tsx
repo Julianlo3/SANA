@@ -204,9 +204,15 @@ export default function MyCarePackagesSection() {
     if (isBookingOpen) {
       bookingButtonLabel = "Cerrar calendario";
     }
-    const bookingNoticeText = canBookFollowUp
-      ? "Tu valoración de continuidad quedó agendada con el psicólogo tratante."
-      : "Tu cita del paquete fue registrada.";
+    const bookingNoticeText = (isPending: boolean) => {
+      if (isPending) {
+        return "Tu solicitud quedó pendiente de confirmación. Secretaría coordinará contigo el horario.";
+      }
+      if (canBookFollowUp) {
+        return "Tu valoración de continuidad quedó agendada con el psicólogo tratante.";
+      }
+      return "Tu cita del paquete fue registrada.";
+    };
 
     return (
       <article
@@ -286,6 +292,16 @@ export default function MyCarePackagesSection() {
             Aún no has solicitado sesiones para este paquete.
           </p>
         )}
+        {(carePackage.pendingSessions ?? 0) > 0 && (
+          <p className="mt-4 rounded-xl border border-highlight/40 bg-highlight/20 px-4 py-3 text-sm text-text">
+            {carePackage.pendingSessions}{" "}
+            {carePackage.pendingSessions === 1
+              ? "sesión está"
+              : "sesiones están"}{" "}
+            pendiente{carePackage.pendingSessions === 1 ? "" : "s"} de
+            coordinación con secretaría.
+          </p>
+        )}
 
         {canBook && occupiedCount >= carePackage.sessionLimit && (
           <p className="mt-5 text-sm font-medium text-text-muted">
@@ -319,11 +335,12 @@ export default function MyCarePackagesSection() {
               <CarePackageBooking
                 carePackage={carePackage}
                 followUpValuation={canBookFollowUp}
-                onBooked={() => {
+                pendingSessions={carePackage.pendingSessions ?? 0}
+                onBooked={(isPending) => {
                   setBookingPackageId(null);
                   setNavigationTarget(null);
                   window.dispatchEvent(new Event(MY_REQUESTS_UPDATED_EVENT));
-                  setBookingNotice(bookingNoticeText);
+                  setBookingNotice(bookingNoticeText(isPending));
                   reload();
                 }}
               />

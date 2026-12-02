@@ -173,4 +173,37 @@ describe("dependent appointment request", () => {
       },
     );
   });
+
+  it("allows a first valuation request to remain pending when no slots are available", async () => {
+    mocks.fetchConsultantAvailability.mockResolvedValueOnce([]);
+    const dependent = createDependent(true);
+    const { result } = renderHook(() =>
+      useDependentAppointmentRequest(
+        profile,
+        [dependent],
+        "existing",
+        dependent.depId,
+        vi.fn(),
+        vi.fn(),
+      ),
+    );
+    await waitFor(() => expect(result.current.isAvailabilityLoading).toBe(false));
+
+    expect(result.current.canRequestWithoutSlot).toBe(true);
+    act(() => {
+      result.current.setAppointmentMode("virtual");
+      result.current.setAccepted(true);
+    });
+    await act(async () => {
+      await result.current.submitRequest();
+    });
+
+    expect(mocks.requestDependentAppointment).toHaveBeenCalledWith(
+      dependent.depId,
+      {
+        appType: "virtual",
+        dependentTermsAccepted: true,
+      },
+    );
+  });
 });

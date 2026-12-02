@@ -7,6 +7,7 @@ export type AppointmentState =
   | "confirmada"
   | "descartada"
   | "cancelada"
+  | "no_asistio"
   | "realizada"
   | "remitida";
 
@@ -132,6 +133,8 @@ export type AppointmentSlotPayload = {
   /** Slot ISO datetime; must match for assignment and confirmation. */
   appDate: string;
   appDuration: number;
+  /** Allows secretarial scheduling outside published availability. */
+  allowExtraordinarySlot?: boolean;
 };
 
 /**
