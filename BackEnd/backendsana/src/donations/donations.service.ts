@@ -3,12 +3,15 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import { EmailService } from '../email/email.service.js';
+import { buildDonationThankYouEmail } from '../email/templates/index.js';
 import { Donation } from './entities/donation.entity.js';
 import type { CreateDonationCheckoutDto } from './dto/create-donation-checkout.dto.js';
 import type { WompiEvent, WompiTransaction } from './wompi-event.js';
@@ -38,6 +41,7 @@ export class DonationsService {
     @InjectRepository(Donation)
     private readonly donationRepository: Repository<Donation>,
     private readonly configService: ConfigService,
+    @Optional() private readonly emailService?: EmailService,
   ) {}
 
   /**
@@ -164,7 +168,49 @@ export class DonationsService {
 
     await this.donationRepository.save(donation);
     this.logger.log(`Approved donation registered: transactionId-${transaction.id}`);
+    await this.sendDonationThankYouEmail(donation);
     return { received: true, registered: true };
+  }
+
+  private async sendDonationThankYouEmail(donation: Donation): Promise<void> {
+    const recipient = donation.donDonorEmail?.trim().toLowerCase();
+    if (!recipient) {
+      this.logger.warn(
+        `Donation thank-you email skipped: donor email missing (transactionId-${donation.donWompiTransactionId})`,
+      );
+      return;
+    }
+
+    if (!this.emailService) {
+      this.logger.warn(
+        `Donation thank-you email skipped: email service unavailable (transactionId-${donation.donWompiTransactionId})`,
+      );
+      return;
+    }
+
+    try {
+      const emailTemplate = buildDonationThankYouEmail({
+        donorFullName: donation.donDonorFullName,
+        donorEmail: recipient,
+        amountInCents: donation.donAmountInCents,
+        currency: donation.donCurrency,
+        reference: donation.donReference,
+        wompiTransactionId: donation.donWompiTransactionId,
+        paymentMethodType: donation.donPaymentMethodType,
+        donatedAt: donation.donWompiCreatedAt ?? donation.donCreatedAt ?? new Date(),
+      });
+
+      await this.emailService.enqueueEmail({
+        to: recipient,
+        subject: emailTemplate.subject,
+        text: emailTemplate.text,
+        html: emailTemplate.html,
+      });
+    } catch {
+      this.logger.warn(
+        `Donation thank-you email could not be prepared (transactionId-${donation.donWompiTransactionId})`,
+      );
+    }
   }
 
   private logTransactionStatus(transaction: WompiTransaction): void {

@@ -23,9 +23,15 @@ function setup(config: Record<string, string | undefined> = {}) {
     ...config,
   };
   const configService = { get: vi.fn((key: string) => values[key]) };
+  const emailService = { enqueueEmail: vi.fn().mockResolvedValue(undefined) };
   return {
-    service: new DonationsService(repository as never, configService as never),
+    service: new DonationsService(
+      repository as never,
+      configService as never,
+      emailService as never,
+    ),
     repository,
+    emailService,
   };
 }
 
@@ -224,5 +230,66 @@ describe('DonationsService webhook with a checkout', () => {
 
     const options = repository.find.mock.calls[0][0];
     expect(options.where.donStatus).toMatchObject({ _type: 'not', _value: CHECKOUT_STATUS });
+  });
+
+  it('enqueues a thank-you email when an approved donation is registered', async () => {
+    const { service, emailService } = setup();
+
+    await expect(
+      service.processWompiEvent(approvedEvent('SANA-DON-EMAIL-01')),
+    ).resolves.toEqual({ received: true, registered: true });
+
+    expect(emailService.enqueueEmail).toHaveBeenCalledOnce();
+    const sent = emailService.enqueueEmail.mock.calls[0][0] as {
+      to: string;
+      subject: string;
+      text: string;
+      html: string;
+    };
+    expect(sent.to).toBe('ana@example.com');
+    expect(sent.subject).toContain('¡Gracias por tu donación!');
+    expect(sent.html).toContain('Ana Donante');
+    expect(sent.html).toContain('SANA-DON-EMAIL-01');
+    expect(sent.html).toContain('https://wompi.com/es/co/transacciones');
+    expect(sent.text).toContain('Ana Donante');
+    expect(sent.text).toContain('SANA-DON-EMAIL-01');
+  });
+
+  it('does not resend the thank-you email when Wompi retries an already registered transaction', async () => {
+    const { service, repository, emailService } = setup();
+    repository.findOne.mockResolvedValueOnce({
+      donId: 9,
+      donWompiTransactionId: '1234-1700000000-00001',
+    });
+
+    await expect(
+      service.processWompiEvent(approvedEvent('SANA-DON-RETRY-01')),
+    ).resolves.toEqual({ received: true, registered: false });
+
+    expect(emailService.enqueueEmail).not.toHaveBeenCalled();
+  });
+
+  it('skips the thank-you email when no donor email is available', async () => {
+    const { service, emailService } = setup();
+    const event = approvedEvent('SANA-DON-NOEMAIL');
+    event.data.transaction.customer_email = undefined as unknown as string;
+
+    await expect(service.processWompiEvent(event)).resolves.toEqual({
+      received: true,
+      registered: true,
+    });
+
+    expect(emailService.enqueueEmail).not.toHaveBeenCalled();
+  });
+
+  it('still completes webhook registration when email enqueueing fails', async () => {
+    const { service, emailService } = setup();
+    emailService.enqueueEmail.mockRejectedValueOnce(new Error('SMTP_DOWN'));
+
+    await expect(
+      service.processWompiEvent(approvedEvent('SANA-DON-FAIL-EMAIL')),
+    ).resolves.toEqual({ received: true, registered: true });
+
+    expect(emailService.enqueueEmail).toHaveBeenCalledOnce();
   });
 });

@@ -1,5 +1,8 @@
-import { renderEmailLayout } from './email-layout.js';
-import type { GeneratedEmail } from './account-created.template.js';
+import {
+  escapeHtml,
+  renderEmailLayout,
+  type GeneratedEmail,
+} from './email-layout.js';
 
 export interface AppointmentCancelledEmailParams {
   appId: number;
@@ -94,14 +97,4 @@ export function buildAppointmentCancelledEmail(
     html,
     text,
   };
-}
-
-function escapeHtml(value?: string | null): string {
-  if (!value) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

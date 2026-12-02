@@ -1,16 +1,16 @@
-import { renderEmailLayout } from './email-layout.js';
+import {
+  escapeHtml,
+  renderEmailLayout,
+  type GeneratedEmail,
+} from './email-layout.js';
+
+export type { GeneratedEmail };
 
 export interface AccountCreatedEmailParams {
   fullName?: string | null;
   email: string;
   roleName?: string | null;
   loginUrl?: string;
-}
-
-export interface GeneratedEmail {
-  subject: string;
-  html: string;
-  text: string;
 }
 
 /**
@@ -88,14 +88,4 @@ export function buildAccountCreatedEmail(
     html,
     text,
   };
-}
-
-function escapeHtml(value?: string | null): string {
-  if (!value) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
