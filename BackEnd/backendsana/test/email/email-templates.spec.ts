@@ -5,6 +5,8 @@ import {
   buildAppointmentConfirmedPatientEmail,
   buildAppointmentAssignedPsychologistEmail,
   buildAppointmentCancelledEmail,
+  buildDonationThankYouEmail,
+  DEFAULT_WOMPI_LOOKUP_URL,
   renderEmailLayout,
 } from '../../src/email/templates/index.js';
 import { buildRawMessage } from '../../src/email/email.module.js';
@@ -158,6 +160,60 @@ describe('Email Templates & Visual Identity', () => {
       expect(email.subject).toBe('Cita cancelada #304');
       expect(email.html).toContain('El espacio ha quedado liberado en tu agenda');
       expect(email.text).toContain('fue cancelada');
+    });
+  });
+
+  describe('buildDonationThankYouEmail', () => {
+    it('generates thank-you email with donor name, donation details, and Wompi receipt instructions', () => {
+      const email = buildDonationThankYouEmail({
+        donorFullName: 'Ana Donante',
+        donorEmail: 'ANA@EXAMPLE.COM',
+        amountInCents: 5_000_000,
+        currency: 'COP',
+        reference: 'SANA-DON-REF-0001',
+        wompiTransactionId: '1234-1700000000-00001',
+        paymentMethodType: 'NEQUI',
+        donatedAt: '2026-11-08T15:00:00.000Z',
+      });
+
+      expect(email.subject).toContain('¡Gracias por tu donación!');
+      expect(email.html).toContain('Ana Donante');
+      expect(email.html).toContain('50.000');
+      expect(email.html).toContain('COP');
+      expect(email.html).toContain('SANA-DON-REF-0001');
+      expect(email.html).toContain('1234-1700000000-00001');
+      expect(email.html).toContain('Nequi');
+      expect(email.html).toContain('ana@example.com');
+      expect(email.html).toContain('8 de noviembre de 2026');
+      expect(email.html).toContain(DEFAULT_WOMPI_LOOKUP_URL);
+      expect(email.html).toContain('Consulta tus pagos');
+      expect(email.html).toContain('cid:sana-logo');
+      expect(email.html).toContain('cid:sana-hero');
+      expect(email.html).not.toContain('historia clínica');
+
+      expect(email.text).toContain('Hola Ana Donante');
+      expect(email.text).toContain('SANA-DON-REF-0001');
+      expect(email.text).toContain('50.000');
+      expect(email.text).toContain(DEFAULT_WOMPI_LOOKUP_URL);
+    });
+
+    it('falls back to a warm greeting when donor name is omitted and escapes HTML', () => {
+      const anonymous = buildDonationThankYouEmail({
+        amountInCents: 2_000_000,
+        reference: 'SANA-DON-ANON',
+      });
+      expect(anonymous.html).toContain('amigo(a) de la fundación');
+      expect(anonymous.text).toContain('Hola amigo(a) de la fundación');
+
+      const withScript = buildDonationThankYouEmail({
+        donorFullName: '<script>alert(1)</script>',
+        amountInCents: 2_000_000,
+        reference: 'SANA-DON-XSS',
+        wompiLookupUrl: 'javascript:alert(1)',
+      });
+      expect(withScript.html).not.toContain('<script>');
+      expect(withScript.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+      expect(withScript.html).toContain(DEFAULT_WOMPI_LOOKUP_URL);
     });
   });
 

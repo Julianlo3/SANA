@@ -6,6 +6,12 @@
 
 export type BadgeVariant = 'success' | 'warning' | 'danger' | 'info';
 
+export interface GeneratedEmail {
+  subject: string;
+  html: string;
+  text: string;
+}
+
 export interface EmailBadge {
   text: string;
   variant?: BadgeVariant;
@@ -14,6 +20,11 @@ export interface EmailBadge {
 export interface EmailCta {
   label: string;
   url: string;
+}
+
+export interface EmailDetailRow {
+  label: string;
+  valueHtml: string;
 }
 
 export interface EmailLayoutOptions {
@@ -25,6 +36,53 @@ export interface EmailLayoutOptions {
   contentHtml: string;
   cta?: EmailCta;
   securityNotice?: string;
+  footerLegalNotice?: string;
+}
+
+const DEFAULT_FOOTER_LEGAL_NOTICE =
+  'Protección de datos personales conforme a la Ley 1581 de 2012 (Habeas Data). Este correo no incluye historia clínica ni diagnósticos confidenciales.';
+
+/**
+ * Escapa caracteres HTML para evitar inyección en contenido dinámico de correos.
+ */
+export function escapeHtml(value?: string | null): string {
+  if (!value) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/**
+ * Renderiza una tarjeta resumen con filas etiqueta-valor siguiendo la paleta institucional.
+ */
+export function renderDetailsCard(rows: EmailDetailRow[]): string {
+  if (rows.length === 0) return '';
+
+  const rowsHtml = rows
+    .map((row, index) => {
+      const paddingStyle = index < rows.length - 1 ? 'padding-bottom: 10px; ' : '';
+      const widthStyle = index === 0 ? ' width: 160px;' : '';
+      return `
+            <tr>
+              <td style="${paddingStyle}font-size: 13px; font-weight: 600; color: #4A6A8C; vertical-align: top;${widthStyle}">${escapeHtml(row.label)}</td>
+              <td style="${paddingStyle}font-size: 14px; color: #134176; vertical-align: top;">${row.valueHtml}</td>
+            </tr>`;
+    })
+    .join('');
+
+  return `
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F5FAFB; border: 1px solid #E3EDEF; border-radius: 8px; margin: 0 0 20px 0;">
+      <tr>
+        <td style="padding: 18px 20px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+            ${rowsHtml}
+          </table>
+        </td>
+      </tr>
+    </table>`;
 }
 
 const BADGE_STYLES: Record<BadgeVariant, { bg: string; border: string; color: string }> = {
@@ -189,7 +247,7 @@ export function renderEmailLayout(options: EmailLayoutOptions): string {
                 Este es un mensaje institucional automático. Por favor no respondas directamente a este correo.
               </p>
               <p style="margin: 0; font-size: 11px; color: #A0D6DF;">
-                Protección de datos personales conforme a la Ley 1581 de 2012 (Habeas Data). Este correo no incluye historia clínica ni diagnósticos confidenciales.
+                ${options.footerLegalNotice ?? DEFAULT_FOOTER_LEGAL_NOTICE}
               </p>
             </td>
           </tr>
