@@ -67,60 +67,41 @@ describe("getCurrentUser backend availability", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/servicio-no-disponible");
   });
 
-  it("logs out accounts not found before showing the pending-account page", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        Response.json(
-          {
-            statusCode: 403,
-            message: "Account not found. Contact an administrator.",
-            error: "Forbidden",
-          },
-          { status: 403 },
-        ),
-      ),
-    );
+  it.each([
+    [
+      "account not found",
+      {
+        statusCode: 403,
+        message: "Account not found. Contact an administrator.",
+        error: "Forbidden",
+      },
+      "/cuenta-pendiente",
+    ],
+    [
+      "other forbidden account",
+      {
+        statusCode: 403,
+        message: "Account is not active",
+        error: "Forbidden",
+      },
+      "/acceso-restringido",
+    ],
+    ["unreadable forbidden response", null, "/acceso-restringido"],
+  ] as const)(
+    "logs out and routes a %s response to its local status page",
+    async (_case, errorBody, destination) => {
+      const response = errorBody
+        ? Response.json(errorBody, { status: 403 })
+        : new Response(null, { status: 403 });
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
 
-    await expect(getCurrentUser()).rejects.toThrow(
-      "NEXT_REDIRECT:/auth/logout?returnTo=http%3A%2F%2Flocalhost%3A5173%2Fcuenta-pendiente",
-    );
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      "/auth/logout?returnTo=http%3A%2F%2Flocalhost%3A5173%2Fcuenta-pendiente",
-    );
-  });
-
-  it("keeps other forbidden accounts on the restricted-access page after logout", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        Response.json(
-          {
-            statusCode: 403,
-            message: "Account is not active",
-            error: "Forbidden",
-          },
-          { status: 403 },
-        ),
-      ),
-    );
-
-    await expect(getCurrentUser()).rejects.toThrow(
-      "NEXT_REDIRECT:/auth/logout?returnTo=http%3A%2F%2Flocalhost%3A5173%2Facceso-restringido",
-    );
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      "/auth/logout?returnTo=http%3A%2F%2Flocalhost%3A5173%2Facceso-restringido",
-    );
-  });
-
-  it("uses the restricted-access page when a forbidden response has no readable body", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(null, { status: 403 })),
-    );
-
-    await expect(getCurrentUser()).rejects.toThrow(
-      "NEXT_REDIRECT:/auth/logout?returnTo=http%3A%2F%2Flocalhost%3A5173%2Facceso-restringido",
-    );
-  });
+      const logoutPath = `/auth/logout?returnTo=${encodeURIComponent(
+        `http://localhost:5173${destination}`,
+      )}`;
+      await expect(getCurrentUser()).rejects.toThrow(
+        `NEXT_REDIRECT:${logoutPath}`,
+      );
+      expect(mocks.redirect).toHaveBeenCalledWith(logoutPath);
+    },
+  );
 });
