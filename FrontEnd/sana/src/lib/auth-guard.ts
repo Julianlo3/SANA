@@ -25,6 +25,26 @@ export type CurrentUser = {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   "http://localhost:3000/api/v1";
+const APP_BASE_URL = process.env.APP_BASE_URL ?? "http://localhost:5173";
+const ACCOUNT_NOT_FOUND_MESSAGE =
+  "Account not found. Contact an administrator.";
+
+type AuthorizationError = {
+  code?: unknown;
+  message?: unknown;
+};
+
+function getRejectedAccountReturnTo(error: AuthorizationError | null): string {
+  const message =
+    typeof error?.message === "string" ? error.message.trim() : "";
+  if (
+    error?.code === "ACCOUNT_NOT_FOUND" ||
+    message === ACCOUNT_NOT_FOUND_MESSAGE
+  ) {
+    return "/cuenta-pendiente";
+  }
+  return "/acceso-restringido";
+}
 
 /**
  * Gets the current authenticated user from the backend.
@@ -69,7 +89,13 @@ export async function getCurrentUser(): Promise<CurrentUser> {
    * The authenticated user is not authorized to access this resource.
    */
   if (response.status === 403) {
-    redirect("/auth/logout?returnTo=%2Facceso-restringido");
+    const error = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as AuthorizationError | null;
+    const returnTo = getRejectedAccountReturnTo(error);
+    const returnUrl = new URL(returnTo, APP_BASE_URL).toString();
+    redirect(`/auth/logout?returnTo=${encodeURIComponent(returnUrl)}`);
   }
 
   /**
