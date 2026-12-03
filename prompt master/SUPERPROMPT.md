@@ -157,6 +157,9 @@ Método MoSCoW. [PENDIENTE: prioridad de cada HU (Must, Should, Could, Won't).]
 
 - DA-01. [CONFIRMAR: un usuario puede tener varios roles (el modelo de datos ya lo admite). Mecanismo de interfaz: (1) un rol activo a la vez con selector de rol; (2) todos los roles activos simultáneamente, con desactivación temporal por parte del Administrador.]
 - DA-02. [CONFIRMAR: el rol Psicólogo es exclusivo (no combinable con Asistente ni Marketing) para restringir el acceso a información clínica.]
+- DA-03. [CONFIRMAR: duración de las citas. El sistema agenda bloques de 1 hora; se propuso evaluar citas de 40 minutos.]
+- DA-04. [CONFIRMAR: el botón de "consultante no asistió" se habilita siempre o solo cuando ya pasó la hora de la cita. El código actual deja al psicólogo marcar "No asistió" con confirmación irreversible.]
+- DA-05. [CONFIRMAR: cierre con la fundación. Propuesta de Felipe: ceder los derechos y transferirle las cuentas antes del 11/12. Posición de la líder: licencia de uso a la Fundación con reconocimiento de autoría y derecho a mostrar el proyecto, y cuentas a nombre de la Fundación con firma de la representante legal, cambio de claves, entrega "tal como está" y paz y salvo escrito. Falta consenso del equipo.]
 
 ---
 
@@ -259,9 +262,21 @@ La UI nunca sustituye el control backend. Las comprobaciones de pertenencia/asig
 - AUT-06. Una cuenta bloqueada o desactivada no puede iniciar sesión.
 - AUT-07. Los roles de frontend y backend deben usar los mismos valores técnicos exactos. Cambios de roles/permisos requieren actualizar API, pantallas, menú, pruebas y esta matriz.
 
-## 3.6 Alcance aún no implementado
+## 3.6 Donaciones, reportes y paquetes de atención
 
-- [PENDIENTE: definir roles y operaciones de donaciones, configuración de donaciones y reportes. No hay endpoints ni pantallas implementados que otorguen permisos para estas capacidades.]
+| Módulo | Operación | Acceso |
+|---|---|---|
+| Donaciones | `POST /donations/checkout` (inicia la donación) | Público, con verificación de origen y límite de 10 peticiones por minuto. |
+| Donaciones | `POST /donations/webhooks/wompi` | Lo llama Wompi; se valida la firma del evento (`x-event-checksum`). |
+| Donaciones | `GET /donations` y `GET /donations/:transactionId` | `administrador`. |
+| Reportes | `GET /reports/general`, `appointments-evolution`, `attendance`, `donations-history`, `donations-evolution` | Solo `administrador`. |
+| Paquetes | `POST /care-packages/suggest` | `psicologo`. |
+| Paquetes | Listar sugerencias, aprobar, rechazar, crear, agendar sesiones, finalizar y cancelar | `secretario`. |
+| Paquetes | `GET /care-packages/my-packages`, disponibilidad, agendar sesiones propias y valoración de seguimiento | `consultante`. |
+| Paquetes | `GET /care-packages/:id` | `secretario`, `psicologo` y `consultante`. |
+| Remisiones | `GET /appointments/referrals` y `GET /appointments/:id/referral-psychologists` | Consulta y asignación de remisiones en el módulo de citas; las gestiona la secretaria (ver sección 9). |
+
+- [CONFIRMAR: roles de configuración de medios de donación (HU de la épica HE-05). El código actual no incluye una pantalla de configuración; la donación se inicia desde el sitio público.]
 
 ---
 
@@ -269,7 +284,7 @@ La UI nunca sustituye el control backend. Las comprobaciones de pertenencia/asig
 
 ## 4.1 Fuente de verdad y alcance
 
-Esta sección describe el stack **realmente instalado**. No inferir dependencias, infraestructura ni servicios a partir de las historias de usuario. Donaciones, reportes, WhatsApp y OAuth social directo para inicio de sesión aparecen en requisitos, pero no tienen módulo, endpoint ni pantalla implementados; son pendientes. Gmail OAuth2 existe exclusivamente para que el backend pueda enviar correo, no para autenticar usuarios.
+Esta sección describe el stack **realmente instalado**. No inferir dependencias, infraestructura ni servicios a partir de las historias de usuario. Donaciones (Wompi), reportes, paquetes de atención y Google Calendar ya tienen módulo, endpoints y pantallas. WhatsApp y OAuth social directo para inicio de sesión no están implementados y siguen pendientes. Gmail OAuth2 existe exclusivamente para que el backend pueda enviar correo, no para autenticar usuarios.
 
 ## 4.2 Tecnologías instaladas
 
@@ -409,8 +424,12 @@ La identidad sensible se deriva de `request.user` validado, nunca de un `userId`
 | `content` | Institucional, tarjetas, noticias, banners, galería y Cloudinary. |
 | `security-logs` | Rechazos por rol. |
 | `email` | Outbox Gmail API, OAuth2 de preparación, locks, reintentos y borrado de payload enviado. |
+| `calendar` | Sincronización de citas con Google Calendar; se activa con `ENABLE_GOOGLE_CALENDAR` y reutiliza las credenciales de Gmail si no tiene propias. |
+| `care-packages` | Paquetes de sesiones: sugerencia del psicólogo, aprobación o rechazo de la secretaria, agendamiento de sesiones, valoración de seguimiento y cierre o cancelación. |
+| `donations` | Inicio de donación (`POST /donations/checkout`), webhook de Wompi con validación de firma y consulta administrativa de donaciones. |
+| `reports` | Reportes del administrador: general, evolución de citas, asistencia, historial y evolución de donaciones. |
 
-No existen módulos implementados de donaciones, reportes ni WhatsApp. No inventar rutas o tablas sin contrato y decisión funcional aprobados.
+WhatsApp no está implementado (la variable `ENABLE_WHATSAPP` está reservada y apagada). No inventar rutas o tablas sin contrato y decisión funcional aprobados.
 
 ## 5.4 Patrones y reglas
 
@@ -539,12 +558,13 @@ No sobrescribir una aceptación al cambiar una política. Una solicitud de cita 
 
 La BD guarda URL de Cloudinary, no binarios. Antes de persistir, el backend valida que la URL pertenezca al cloud/folder del proyecto y que cumpla formato/tamaño permitido. El sitio público únicamente lee registros publicados/activos mediante endpoints públicos.
 
-## 6.8 Operación técnica y alcance no implementado
+## 6.8 Operación técnica, donaciones y paquetes
 
 | Tabla | Uso |
 |---|---|
 | `email_outbox` | Cola para Gmail API: destinatario/asunto/cuerpo mientras está pendiente; estado (`pending`, `sending`, `sent`, `failed`), intentos, lock, próximo intento y resultado. Al quedar `sent` o `failed`, el check exige borrar destinatario y contenido. |
-| `donors`, `donations`, `payment_method` | Existen en el SQL heredado para donaciones, pero no tienen módulo/API/frontend implementado actual. No exponer ni extender sin contrato de donaciones aprobado. |
+| `donors`, `donation`, `payment_method` | Las usa el módulo `donations`: la donación se inicia con una referencia y firma de integridad, y su estado lo confirma el webhook de Wompi. No editar estados manualmente. |
+| `care_packages` | Paquetes de sesiones del módulo `care-packages` (sugerencia, aprobación, sesiones y seguimiento). |
 
 ## 6.9 Reglas de evolución
 
@@ -1281,7 +1301,7 @@ Característica: HU-6.3
 ## 9.1 Convenciones obligatorias
 
 - API Nest: HTTPS/JSON, prefijo fijo `/api/v1`. Frontend: llama solo a `/api/backend/*`; el route handler lo traduce a la API e incorpora `Authorization: Bearer <Auth0 access token>` cuando hay sesión.
-- No hay OpenAPI/Swagger configurado actualmente. Esta sección y DTOs son el contrato de trabajo; no afirmar que la documentación se genera sola hasta implementarlo.
+- El contrato OpenAPI se genera desde los controladores con `npm run openapi:generate` (backend) y se valida y publica como artefacto en el flujo `API documentation` de GitHub Actions. Esta sección y los DTOs siguen siendo el contrato de trabajo.
 - Métodos implementados: `GET`, `POST`, `PATCH`, `DELETE`. `DELETE` exitoso responde `204` sin cuerpo; creación responde `201`; lectura/actualización responde `200` salvo indicación contraria.
 - Entrada `application/json`; el pipe global transforma tipos, permite solo campos declarados y rechaza campos extra. Fechas civiles: `YYYY-MM-DD`; instantes: ISO 8601 con zona.
 - Rutas privadas requieren token Bearer válido y, normalmente, un `Origin` listado en `CORS_ORIGIN`. Rutas públicas con `OriginGuard` también requieren origen permitido cuando pasan por el backend; el BFF proporciona el origin esperado.
@@ -1348,6 +1368,18 @@ Roles: `Público`, `JWT` (cualquier sesión válida), `ADMIN`, `SECRETARIO`, `PS
 | POST | `/image-upload-signatures` | ADMIN o MARKETING | Firma temporal para carga a Cloudinary. |
 | GET | `/security-logs` | ADMIN | Eventos de rechazo con filtros de usuario/fecha. |
 | GET | `/public/content`, `/public/news`, `/public/news/:id`, `/public/banners`, `/public/gallery-images` | Público | Solo proyección publicable/activa; rate limit en controladores públicos. |
+| POST | `/donations/checkout` | Público | Inicia una donación: registra la aceptación de términos y devuelve referencia y firma de integridad. `OriginGuard`; límite de 10 por minuto. |
+| POST | `/donations/webhooks/wompi` | Wompi | Confirma la transacción; valida la firma del evento (`x-event-checksum`). |
+| GET | `/donations`, `/donations/:transactionId` | ADMIN | Lista y detalle de donaciones. |
+| GET | `/reports/general`, `/reports/appointments-evolution`, `/reports/attendance`, `/reports/donations-history`, `/reports/donations-evolution` | ADMIN | Reportes de gestión, asistencia y donaciones. |
+| POST | `/care-packages/suggest` | PSICÓLOGO | Sugerencia de paquete de sesiones para un consultante. |
+| GET | `/care-packages/suggestions`, `/care-packages` | SECRETARIO | Sugerencias pendientes y lista de paquetes. |
+| PATCH | `/care-packages/:id/approve`, `/:id/reject`, `/:id/finalize`, `/:id/cancel` | SECRETARIO | Aprobación, rechazo, cierre y cancelación. |
+| POST | `/care-packages`, `/care-packages/:id/appointments` | SECRETARIO | Crea un paquete y agenda sus sesiones. |
+| GET | `/care-packages/my-packages` | CONSULTANTE | Paquetes propios. |
+| GET, POST | `/care-packages/:id/availability`, `/:id/my-appointments`, `/:id/follow-up-valuation`, `/:id/follow-up-valuation/availability` | CONSULTANTE | Disponibilidad, agendamiento de sesiones propias y valoración de seguimiento. |
+| GET | `/care-packages/:id` | SECRETARIO, PSICÓLOGO o CONSULTANTE | Detalle del paquete. |
+| GET | `/appointments/referrals`, `/appointments/:id/referral-psychologists` | SECRETARIO | Remisiones por estado (`remitida`, `asignada`) y psicólogos elegibles para recibirlas. |
 
 El orden de rutas dinámicas importa al modificar controladores: declarar rutas específicas antes de `:id` para evitar que Nest las interprete como parámetro.
 
@@ -1414,8 +1446,10 @@ La fecha, duración, conflicto de agenda, estado previo y pertenencia al psicól
 | PostgreSQL en Neon | Persistencia transaccional. | Implementado mediante TypeORM/`pg`; esquema en `01-schema.sql` e inserciones iniciales en `02-inserts.sql`. |
 | Cloudinary | Carga y alojamiento de imágenes institucionales. | Implementado con REST: firma backend, carga directa navegador, verificación backend. |
 | Gmail API | Correo transaccional mediante OAuth2/HTTPS. | Implementado. Sin configuración completa se desactiva de forma segura. |
+| Google Calendar | Sincronización de citas confirmadas con un calendario. | Implementado en el backend; se activa con `ENABLE_GOOGLE_CALENDAR` y reutiliza las credenciales de Gmail si no tiene propias. |
+| Wompi | Cobro de donaciones y confirmación por webhook. | Implementado: inicio de donación, firma de integridad y webhook con validación de firma. Pruebas con llaves sandbox; producción con llaves `prod_`. |
 
-En un despliegue con Vercel y Render, Vercel aloja el frontend y Render aloja NestJS, incluida la integración Gmail API. Wompi, WhatsApp, Resend y SendGrid no están integrados en el código actual.
+En un despliegue con Vercel y Render, Vercel aloja el frontend y Render aloja NestJS, incluidas las integraciones con Gmail API, Google Calendar y Wompi. WhatsApp, Resend y SendGrid no están integrados en el código actual.
 
 ## 10.2 Auth0
 
@@ -1489,16 +1523,37 @@ TypeORM se conecta con `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USERNAME`, `D
 - Usar pool/timeout adecuado a la conexión Render–Neon y revisar límites de conexión del plan contratado. La configuración concreta se administra fuera del repositorio.
 - Hacer backups, restauración y rotación de contraseña desde Neon/proveedor; no hay automatización de backup declarada aquí.
 
-## 10.6 Integraciones planeadas, no implementadas
+## 10.6 Wompi (donaciones)
+
+**Flujo.**
+
+1. El frontend llama a `POST /donations/checkout`. El backend registra la aceptación de los términos de donación, genera la referencia y la firma de integridad SHA-256 (referencia + monto + moneda + secreto) y las devuelve.
+2. El donante paga en el widget de Wompi con la llave pública.
+3. Wompi llama a `POST /donations/webhooks/wompi`. El backend valida la firma del evento (`x-event-checksum`) con `WOMPI_EVENTS_SECRET` y registra el estado de la donación.
+4. Solo el `administrador` consulta donaciones (`GET /donations`, `GET /donations/:transactionId`) y los reportes de donaciones.
+
+**Configuración.** Backend: `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET`. Frontend: solo `NEXT_PUBLIC_WOMPI_PUBLIC_KEY`.
+
+**Reglas.**
+
+- El secreto de integridad, la llave privada y el secreto de eventos viven solo en el backend; nunca en el frontend ni en el repositorio.
+- Sin `WOMPI_INTEGRITY_SECRET`, iniciar una donación responde `503`.
+- El estado de la donación lo define el webhook, no el navegador.
+- En despliegues con Vercel y Render, publicar primero el backend: si el frontend nuevo sale antes, `POST /donations/checkout` responde `404`.
+
+## 10.7 Google Calendar
+
+El módulo `calendar` sincroniza las citas confirmadas con el calendario configurado en `GOOGLE_CALENDAR_ID` (por defecto `primary`). Se activa con `ENABLE_GOOGLE_CALENDAR=true`. Usa `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` y `GOOGLE_CALENDAR_REFRESH_TOKEN`; si no se definen, reutiliza las credenciales de Gmail. Los fallos de Calendar no deben deshacer el caso de uso principal.
+
+## 10.8 Integraciones planeadas, no implementadas
 
 | Integración | Necesidad de producto | Precondiciones para implementar |
 |---|---|---|
-| Wompi | Donaciones y webhook de transacción. | Definir merchant, firma/verificación, idempotencia por transacción, estados, conciliación, datos de donante, retención y endpoints/roles. |
 | WhatsApp Business/BSP | Recordatorios y notificaciones. | Aprobación de plantillas, consentimiento/opt-out, proveedor, límites, webhooks y auditoría. |
 | Resend/SendGrid | Alternativa de correo. | Decisión de proveedor y un adapter de correo compatible con la outbox. |
-| Exportación PDF/Excel | Reportes. | Módulo de reportes, criterios agregados, autorización, formato, retención y prueba de que no exporta PII innecesaria. |
+| Exportación PDF/Excel | Reportes. | Los reportes ya se consultan en pantalla; la exportación no está implementada. Requiere formato, autorización, retención y prueba de que no exporta PII innecesaria. |
 
-No guardar llaves de Wompi/WhatsApp, secretos de webhook ni credenciales de proveedor en código o frontend. Toda integración nueva debe tener adapter server-side, validación de webhook/autenticidad, timeouts/reintentos/idempotencia, observabilidad sin PII, prueba de error y actualización de secciones 4, 6 y 9.
+No guardar llaves de Wompi o WhatsApp, secretos de webhook ni credenciales de proveedor en código o frontend. Toda integración nueva debe tener adapter server-side, validación de webhook/autenticidad, timeouts/reintentos/idempotencia, observabilidad sin PII, prueba de error y actualización de secciones 4, 6 y 9.
 
 ---
 
@@ -1686,7 +1741,16 @@ Las pruebas e2e de usuarios deben revisarse junto con su configuración para ide
 | `docs/despliegue.md` | Procedimiento de despliegue y configuración de entornos |
 | `docs/decisiones.md` | Registro de decisiones (formato en 0.5) |
 
-[PENDIENTE: entregables académicos que deban generarse desde esta especificación.]
+## 13.3 Entregables de cierre (diciembre de 2026)
+
+| Entregable | Formato | Estado |
+|---|---|---|
+| Manual de usuario | Word (`SANA_Manual_de_Usuario.docx`), 9 capítulos: página pública y un capítulo por rol (consultante, psicólogo, asistente administrativa, administrador, marketing y diseño) | Redactado. Faltan las capturas de pantalla, marcadas en el documento como `[ IMAGEN n.n ]`. |
+| Manual técnico | Word (`SANA_Manual_Tecnico.docx`), 13 capítulos: arquitectura, instalación, variables de entorno, seguridad, integraciones, despliegue, CI/CD, mantenimiento y traspaso de cuentas | Redactado a partir del código. [CONFIRMAR: despliegue en Render, Vercel y Neon con quien administra esas cuentas.] |
+| Videos tutoriales por rol | Un video por rol con narración de voz de IA, como exige el docente | Guiones y descripciones listos para los cinco roles. [CONFIRMAR: grabación y publicación.] |
+| Actualización de historias de usuario y diagramas | Excel de HU y diagramas E/R, paquetes y despliegue | [PENDIENTE] |
+
+Convenciones de los manuales: colores de la fundación (turquesa `#43ACB6` y `#2E8C96`, rosado `#EB5886`, azul marino `#134176`), logo de la fundación en portada y encabezado, y tipografía Calibri para que se vea igual en cualquier computador.
 
 ---
 
@@ -1723,3 +1787,21 @@ Las pruebas e2e de usuarios deben revisarse junto con su configuración para ide
 - Pull Request revisado y aprobado.
 - Documentación afectada actualizada.
 - Desplegado en el entorno de pruebas.
+
+## 15.3 Equipo y roles del proyecto
+
+| Persona | Rol en el proyecto | Cuenta de Git |
+|---|---|---|
+| Dayana (Liseth Dayana Rivera Granada) | Líder del equipo; Product Owner y Scrum Master desde mediados de octubre de 2026; manuales y videos | `Liseth Rivera` |
+| Braian Rey | Desarrollo frontend | `BraianRey` |
+| Julián Rojas López | Desarrollo backend, base de datos y automatización | `Julián Rojas López` y `lopez` (son la misma persona) |
+| Andrés Felipe Sandino | Calidad (QA) y apoyo en desarrollo | `SandinoAND` |
+
+- El docente del curso es César Pardo. El cliente es la Fundación Dejando Huellas Felices.
+- El seguimiento detallado de quién hizo qué está en `prompt master/SEGUIMIENTO.md`.
+
+## 15.4 Cierre del proyecto
+
+- Cada miembro entra a la aplicación desplegada con cada rol, recorre los flujos y reporta los hallazgos en el canal `qa`; los de backend van a Julián.
+- Entregar los manuales y los videos (sección 13.3).
+- Resolver con la fundación el traspaso de derechos y de cuentas (decisión abierta DA-05).
