@@ -32,14 +32,18 @@ async function forward(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await context.params;
+  const isPublicAppointmentRequest =
+    request.method === "POST" && path.join("/") === "appointments/request";
 
   let token: string | undefined;
-  try {
-    const accessToken = await auth0.getAccessToken();
-    token = accessToken?.token;
-  } catch {
-    // Forward requests without Authorization when no session is active.
-    token = undefined;
+  if (!isPublicAppointmentRequest) {
+    try {
+      const accessToken = await auth0.getAccessToken();
+      token = accessToken?.token;
+    } catch {
+      // Forward requests without Authorization when no session is active.
+      token = undefined;
+    }
   }
 
   const url = new URL(request.url);
