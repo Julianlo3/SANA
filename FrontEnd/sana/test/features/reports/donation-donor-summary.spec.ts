@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildDonorDonationSummary,
-  getDonorFilterOptions,
-} from "@/features/reports/lib/donation-donor-summary";
+import { buildDonorDonationSummary } from "@/features/reports/lib/donation-donor-summary";
 import type { DonationsHistoryReport } from "@/features/reports/types/report-types";
 
 function transaction(
@@ -98,6 +95,25 @@ describe("donor donation summary", () => {
     ]);
   });
 
+  it("filters donor summaries by typed name or masked email", () => {
+    const transactions = [
+      transaction(1, "Ana María", "a***@example.com", "90000", "2026-11-16T12:00:00.000Z"),
+      transaction(2, "Luis", "l***@example.com", "80000", "2026-11-16T12:00:00.000Z"),
+    ];
+    const period = { startDate: "2026-11-16", endDate: "2026-11-16" };
+
+    expect(
+      buildDonorDonationSummary(transactions, period, {
+        searchQuery: "ANA",
+      }).donors.map((donor) => donor.label),
+    ).toEqual(["Ana María · a***@example.com"]);
+    expect(
+      buildDonorDonationSummary(transactions, period, {
+        searchQuery: "l***@",
+      }).donors.map((donor) => donor.label),
+    ).toEqual(["Luis · l***@example.com"]);
+  });
+
   it("treats anonymous transactions from different sources as one profile", () => {
     const transactions = [
       transaction(1, null, null, "1000", "2026-11-16T12:00:00.000Z"),
@@ -121,49 +137,6 @@ describe("donor donation summary", () => {
 
     expect(buildDonorDonationSummary(transactions, period).donors).toEqual([
       { label: "Anónimo", amountInCents: "3000" },
-    ]);
-    expect(getDonorFilterOptions(transactions)).toEqual([
-      { value: "anonymous", label: "Anónimo" },
-    ]);
-  });
-
-  it("shows the selected donor without applying the top-three limit", () => {
-    const transactions = [
-      transaction(1, "Ana", "a***@example.com", "1000", "2026-11-16T12:00:00.000Z"),
-      transaction(2, "Luis", "l***@example.com", "2000", "2026-11-16T12:00:00.000Z"),
-      transaction(
-        3,
-        "Pending",
-        "p***@example.com",
-        "3000",
-        "2026-11-16T12:00:00.000Z",
-        "PENDING",
-      ),
-    ];
-    const donorOptions = getDonorFilterOptions(transactions);
-    const ana = donorOptions.find((option) => option.label.startsWith("Ana"));
-    expect(ana).toBeDefined();
-    const result = buildDonorDonationSummary(
-      transactions,
-      { startDate: "2026-11-16", endDate: "2026-11-16" },
-      { donorKey: ana?.value },
-    );
-
-    expect(result.donors).toEqual([
-      {
-        label: "Ana · a***@example.com",
-        amountInCents: "1000",
-      },
-    ]);
-    expect(donorOptions).toEqual([
-      {
-        value: "identity:ana|a***@example.com",
-        label: "Ana · a***@example.com",
-      },
-      {
-        value: "identity:luis|l***@example.com",
-        label: "Luis · l***@example.com",
-      },
     ]);
   });
 });

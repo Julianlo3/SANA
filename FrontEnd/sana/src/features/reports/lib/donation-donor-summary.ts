@@ -3,21 +3,15 @@ import type { DonationsHistoryReport } from "../types/report-types";
 /** Period boundaries used to filter donor transactions. */
 type TrendPeriod = Pick<DonationsHistoryReport["period"], "startDate" | "endDate">;
 
-/** Select value and display label for a donor filter. */
-export type DonorFilterOption = {
-  value: string;
-  label: string;
-};
-
 /** Donor display label and exact total in cents. */
 export type DonorAmount = {
   label: string;
   amountInCents: string;
 };
 
-/** Optional donor selection for summary aggregation. */
+/** Optional text search for summary aggregation. */
 type DonorSummaryOptions = {
-  donorKey?: string;
+  searchQuery?: string;
 };
 
 /** Accumulated donation activity for a normalized donor identity. */
@@ -91,7 +85,7 @@ function getDonorIdentity(
  * Aggregates approved in-period donations by donor.
  * @param transactions Transactions returned by the history report.
  * @param period Date boundaries used for the aggregation.
- * @param options Optional donor filter.
+ * @param options Optional donor selection or text search.
  * @returns Donor totals, showing the top three and an optional remainder.
  */
 export function buildDonorDonationSummary(
@@ -101,6 +95,8 @@ export function buildDonorDonationSummary(
 ): { donors: DonorAmount[]; donorCount: number } {
   const startDate = getPeriodDate(period.startDate);
   const endDate = getPeriodDate(period.endDate);
+  const searchQuery =
+    options.searchQuery?.trim().toLocaleLowerCase("es-CO") ?? "";
   const donors = new Map<string, DonorActivity>();
   if (!startDate || !endDate || startDate > endDate) {
     return { donors: [], donorCount: 0 };
@@ -113,7 +109,12 @@ export function buildDonorDonationSummary(
     if (!date || date < startDate || date > endDate) continue;
 
     const donor = getDonorIdentity(transaction);
-    if (options.donorKey && donor.key !== options.donorKey) continue;
+    if (
+      searchQuery &&
+      !donor.label.toLocaleLowerCase("es-CO").includes(searchQuery)
+    ) {
+      continue;
+    }
 
     const activity = donors.get(donor.key) ?? {
       key: donor.key,
@@ -130,10 +131,8 @@ export function buildDonorDonationSummary(
     }
     return left.label.localeCompare(right.label, "es-CO");
   });
-  const visibleDonors = options.donorKey
-    ? rankedDonors
-    : rankedDonors.slice(0, 3);
-  const otherDonors = options.donorKey ? [] : rankedDonors.slice(3);
+  const visibleDonors = rankedDonors.slice(0, 3);
+  const otherDonors = rankedDonors.slice(3);
   const donorAmounts = visibleDonors.map((donor) => ({
     label: donor.label,
     amountInCents: donor.totalAmountInCents.toString(),
@@ -151,25 +150,4 @@ export function buildDonorDonationSummary(
   }
 
   return { donors: donorAmounts, donorCount: rankedDonors.length };
-}
-
-/**
- * Builds unique donor options from approved transactions.
- * @param transactions Transactions returned by the history report.
- * @returns Alphabetically sorted donor filter options.
- */
-export function getDonorFilterOptions(
-  transactions: DonationsHistoryReport["transactions"],
-): DonorFilterOption[] {
-  const options = new Map<string, DonorFilterOption>();
-  for (const transaction of transactions) {
-    if (transaction.status.toUpperCase() !== "APPROVED") continue;
-
-    const donor = getDonorIdentity(transaction);
-    options.set(donor.key, { value: donor.key, label: donor.label });
-  }
-
-  return [...options.values()].sort((left, right) =>
-    left.label.localeCompare(right.label, "es-CO"),
-  );
 }

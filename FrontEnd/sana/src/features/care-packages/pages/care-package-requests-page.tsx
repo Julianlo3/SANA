@@ -8,6 +8,7 @@ import {
   UserRound,
 } from "lucide-react";
 import Button from "@/components/ui/button";
+import ListPagination from "@/components/ui/list-pagination";
 import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
 import { ApiError } from "@/types/api-types";
@@ -35,6 +36,7 @@ import type {
 
 /** Type for filtering care packages */
 type PackageFilter = CarePackageState | "todas";
+const ITEMS_PER_PAGE = 6;
 
 /** Filters for categorizing care packages */
 const FILTERS: { value: PackageFilter; label: string }[] = [
@@ -89,6 +91,7 @@ export default function CarePackageRequestsPage() {
     Record<number, string>
   >({});
   const [filter, setFilter] = useState<PackageFilter>("sugerido");
+  const [page, setPage] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -269,6 +272,15 @@ export default function CarePackageRequestsPage() {
       ),
     [packages, filter],
   );
+  const pageCount = Math.max(
+    1,
+    Math.ceil(visiblePackages.length / ITEMS_PER_PAGE),
+  );
+  const currentPage = Math.min(page, pageCount - 1);
+  const pagePackages = visiblePackages.slice(
+    currentPage * ITEMS_PER_PAGE,
+    (currentPage + 1) * ITEMS_PER_PAGE,
+  );
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -285,7 +297,10 @@ export default function CarePackageRequestsPage() {
           <button
             key={option.value}
             type="button"
-            onClick={() => setFilter(option.value)}
+            onClick={() => {
+              setFilter(option.value);
+              setPage(0);
+            }}
             aria-pressed={filter === option.value}
             className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
               filter === option.value
@@ -325,7 +340,7 @@ export default function CarePackageRequestsPage() {
 
       {!isLoading && !loadError && visiblePackages.length > 0 && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visiblePackages.map((carePackage) => {
+          {pagePackages.map((carePackage) => {
             const isSuggested = carePackage.state === "sugerido";
             const isWorking = workingId === carePackage.id;
             return (
@@ -532,6 +547,15 @@ export default function CarePackageRequestsPage() {
                       </Button>
                     </div>
                   </div>
+                )}
+                {!isLoading && !loadError && visiblePackages.length > 0 && (
+                  <ListPagination
+                    page={currentPage}
+                    pageSize={ITEMS_PER_PAGE}
+                    totalItems={visiblePackages.length}
+                    itemLabel="paquetes"
+                    onPageChange={setPage}
+                  />
                 )}
               </div>
             </article>

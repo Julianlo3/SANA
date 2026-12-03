@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GitBranch } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
+import ListPagination from "@/components/ui/list-pagination";
 import { ApiError } from "@/types/api-types";
 import AppointmentInboxCard from "../components/appointment-inbox-card";
 import {
@@ -30,8 +31,12 @@ const FILTERS: { value: ReferralState; label: string; description: string }[] = 
   },
 ];
 
+/** An empty list of psychologist options. */
 const EMPTY_PSYCHOLOGISTS: PsychologistOption[] = [];
+/** Number of items to display per page. */
+const ITEMS_PER_PAGE = 6;
 
+/** The state of the referral loading process. */
 type ReferralLoadState =
   | { filter: ReferralState; status: "loading" }
   | {
@@ -50,6 +55,7 @@ type ReferralLoadState =
  */
 export default function ReferralsInboxPage() {
   const [filter, setFilter] = useState<ReferralState>("remitida");
+  const [page, setPage] = useState(0);
   const [loadState, setLoadState] = useState<ReferralLoadState>({
     filter: "remitida",
     status: "loading",
@@ -97,6 +103,12 @@ export default function ReferralsInboxPage() {
       : EMPTY_PSYCHOLOGISTS;
   const loadError =
     isCurrentLoad && loadState.status === "error" ? loadState.error : null;
+  const pageCount = Math.max(1, Math.ceil(referrals.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageReferrals = referrals.slice(
+    currentPage * ITEMS_PER_PAGE,
+    (currentPage + 1) * ITEMS_PER_PAGE,
+  );
 
   const activeTab = FILTERS.find((f) => f.value === filter)!;
 
@@ -130,7 +142,10 @@ export default function ReferralsInboxPage() {
           <button
             key={option.value}
             type="button"
-            onClick={() => setFilter(option.value)}
+            onClick={() => {
+              setFilter(option.value);
+              setPage(0);
+            }}
             aria-pressed={filter === option.value}
             className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
               filter === option.value
@@ -167,7 +182,7 @@ export default function ReferralsInboxPage() {
             </p>
           ) : (
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {referrals.map((appointment) => {
+              {pageReferrals.map((appointment) => {
                 const targetPsychologist = appointment.psychologistId
                   ? psychologistMap.get(appointment.psychologistId)
                   : null;
@@ -186,12 +201,13 @@ export default function ReferralsInboxPage() {
             </div>
           )}
 
-          {referrals.length > 0 && (
-            <p className="mt-4 text-xs text-text-subtle">
-              Mostrando {referrals.length}{" "}
-              {referrals.length === 1 ? "valoración" : "valoraciones"}
-            </p>
-          )}
+          <ListPagination
+            page={currentPage}
+            pageSize={ITEMS_PER_PAGE}
+            totalItems={referrals.length}
+            itemLabel={referrals.length === 1 ? "valoración" : "valoraciones"}
+            onPageChange={setPage}
+          />
         </>
       )}
     </div>

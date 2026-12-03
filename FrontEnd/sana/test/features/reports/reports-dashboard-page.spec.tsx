@@ -329,7 +329,7 @@ describe("ReportsDashboardPage", () => {
     expect(screen.getByRole("heading", { name: "Reportes" })).toBeTruthy();
     expect(screen.getByText("Citas en el periodo")).toBeTruthy();
     expect(screen.getByText("Nuevos registros")).toBeTruthy();
-    expect(screen.getByText("Donaciones confirmadas")).toBeTruthy();
+    expect(screen.getByText("Donaciones confirmadas (cobrado)")).toBeTruthy();
     expect(screen.getByText("17/10/2026 al 16/11/2026")).toBeTruthy();
     expect(screen.getByText("+40% vs. periodo anterior")).toBeTruthy();
     expect(screen.getByText(/2.501/)).toBeTruthy();
@@ -617,16 +617,23 @@ describe("ReportsDashboardPage", () => {
       expect.objectContaining({ preset: "last_month" }),
       true,
     );
-    expect(screen.getByRole("heading", { name: "Monto total donado por mes" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Monto cobrado por mes en el periodo",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/dentro del periodo seleccionado/).textContent,
+    ).toContain("17/10/2026 al 16/11/2026");
     const reportHeadings = [...document.querySelectorAll("h3")].map(
       (heading) => heading.textContent,
     );
     expect(reportHeadings.indexOf("Aportes por rango de valor")).toBeLessThan(
-      reportHeadings.indexOf("Monto total donado por mes"),
+      reportHeadings.indexOf("Monto cobrado por mes en el periodo"),
     );
     expect(
       screen.queryByRole("heading", {
-        name: "Monto confirmado por donante",
+        name: "Monto cobrado por donante",
       }),
     ).toBeNull();
     const monthlyChart = screen.getByRole("img", {
@@ -678,7 +685,7 @@ describe("ReportsDashboardPage", () => {
     );
   });
 
-  it("shows donor amount bars in history and provides a clear action", () => {
+  it("filters donor amount bars as the user types and provides a clear action", () => {
     mocks.useReportsDashboard.mockReturnValue({
       response: { kind: "donations-history", data: donationsHistoryReport },
       isLoading: false,
@@ -690,23 +697,25 @@ describe("ReportsDashboardPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Donaciones" }));
 
     expect(
-      screen.getByRole("heading", { name: "Monto confirmado por donante" }),
+      screen.getByRole("heading", { name: "Monto cobrado por donante" }),
     ).toBeTruthy();
     expect(screen.getByRole("img", { name: /Ana · a\*\*\*@example\.com/ })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Luis/ })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Sol/ })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Vista general" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Limpiar" })).toBeNull();
+    expect(
+      screen.getByRole("searchbox", { name: /buscar donantes/i }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Limpiar búsqueda" })).toBeNull();
 
-    fireEvent.change(screen.getByLabelText(/Donante/), {
-      target: { value: "identity:ana|a***@example.com" },
+    fireEvent.change(screen.getByRole("searchbox", { name: /buscar donantes/i }), {
+      target: { value: "Ana" },
     });
-    expect(screen.getByRole("button", { name: "Limpiar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Limpiar búsqueda" })).toBeTruthy();
     expect(screen.queryByRole("img", { name: /Luis/ })).toBeNull();
     expect(screen.getByRole("img", { name: /Ana · a\*\*\*@example\.com/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
-    expect(screen.queryByRole("button", { name: "Limpiar" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
+    expect(screen.queryByRole("button", { name: "Limpiar búsqueda" })).toBeNull();
     expect(screen.getByRole("img", { name: /Luis/ })).toBeTruthy();
   });
 
@@ -756,16 +765,13 @@ describe("ReportsDashboardPage", () => {
     render(<ReportsDashboardPage />);
     fireEvent.click(screen.getByRole("tab", { name: "Donaciones" }));
 
-    const donorFilter = screen.getByLabelText(/Donante/);
-    expect(
-      [...donorFilter.querySelectorAll("option")].filter(
-        (option) => option.textContent === "Anónimo",
-      ),
-    ).toHaveLength(1);
+    const donorFilter = screen.getByRole("searchbox", {
+      name: /buscar donantes/i,
+    });
     expect(screen.getByRole("img", { name: /Ana/ })).toBeTruthy();
     expect(screen.getByText("Otros donantes (1)")).toBeTruthy();
 
-    fireEvent.change(donorFilter, { target: { value: "anonymous" } });
+    fireEvent.change(donorFilter, { target: { value: "Anónimo" } });
     expect(screen.getByRole("img", { name: /^Anónimo:/ })).toBeTruthy();
   });
 });
