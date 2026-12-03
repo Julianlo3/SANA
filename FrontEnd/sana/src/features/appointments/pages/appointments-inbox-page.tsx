@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
+import ListPagination from "@/components/ui/list-pagination";
 import { ApiError } from "@/types/api-types";
 import AppointmentInboxCard from "../components/appointment-inbox-card";
 import { listAppointments } from "../services/appointments-service";
@@ -16,6 +17,8 @@ import type {
  */
 type Filter = AppointmentState | "todas";
 
+const ITEMS_PER_PAGE = 6;
+
 /**
  * Defines the filters.
  */
@@ -28,12 +31,13 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 /**
- * Renders the assistant's appointment request inbox, ordered newest first.
- * Request cards omit the consultation reason.
+ * AppointmentsInboxPage component that displays a list of appointment requests with filtering and pagination.
+ * @returns A React component that renders the appointments inbox page.
  */
 export default function AppointmentsInboxPage() {
   const [filter, setFilter] = useState<Filter>("pendiente");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [page, setPage] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -60,9 +64,17 @@ export default function AppointmentsInboxPage() {
   function changeFilter(next: Filter) {
     if (next === filter) return;
     setFilter(next);
+    setPage(0);
     setIsLoading(true);
     setLoadError(null);
   }
+
+  const pageCount = Math.max(1, Math.ceil(appointments.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageAppointments = appointments.slice(
+    currentPage * ITEMS_PER_PAGE,
+    (currentPage + 1) * ITEMS_PER_PAGE,
+  );
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -114,7 +126,7 @@ export default function AppointmentsInboxPage() {
             </p>
           ) : (
             <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {appointments.map((appointment) => (
+              {pageAppointments.map((appointment) => (
                 <AppointmentInboxCard
                   key={appointment.appId}
                   appointment={appointment}
@@ -125,12 +137,13 @@ export default function AppointmentsInboxPage() {
             </div>
           )}
 
-          {appointments.length > 0 && (
-            <p className="mt-4 text-xs text-text-subtle">
-              Mostrando {appointments.length}{" "}
-              {appointments.length === 1 ? "solicitud" : "solicitudes"}
-            </p>
-          )}
+          <ListPagination
+            page={currentPage}
+            pageSize={ITEMS_PER_PAGE}
+            totalItems={appointments.length}
+            itemLabel={appointments.length === 1 ? "solicitud" : "solicitudes"}
+            onPageChange={setPage}
+          />
         </>
       )}
     </div>

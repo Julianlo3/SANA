@@ -6,10 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { Search, UserPlus } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
+import ListPagination from "@/components/ui/list-pagination";
 import PageDecor from "@/components/ui/page-decor";
 import UserActionDialog from "../components/user-action-dialog";
 import UsersList from "../components/users-list";
 import { useUsersList } from "../hooks/use-users-list";
+
+/** Number of items to display per page. */
+const ITEMS_PER_PAGE = 6;
 
 /**
  * Renders the user management page.
@@ -21,6 +25,7 @@ export default function UsersListPage() {
   const [reactivatedBanner, setReactivatedBanner] = useState(
     () => searchParams.get("reactivated") === "1",
   );
+  const [page, setPage] = useState(0);
 
   // Remove the query parameter without reloading the page.
   useEffect(() => {
@@ -48,6 +53,15 @@ export default function UsersListPage() {
     cancelAction,
     confirmAction,
   } = useUsersList();
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filteredUsers.length / ITEMS_PER_PAGE),
+  );
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageUsers = filteredUsers.slice(
+    currentPage * ITEMS_PER_PAGE,
+    (currentPage + 1) * ITEMS_PER_PAGE,
+  );
 
   return (
     <>
@@ -82,7 +96,10 @@ export default function UsersListPage() {
             <input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(0);
+              }}
               placeholder="Buscar por nombre, correo o documento"
               aria-label="Buscar usuarios"
               className="w-full rounded-full border border-border bg-surface py-2.5 pl-11 pr-4 text-sm text-text placeholder:text-text-subtle focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -139,7 +156,7 @@ export default function UsersListPage() {
             </div>
           ) : (
             <UsersList
-              users={filteredUsers}
+              users={pageUsers}
               openMenuUserId={openMenuUserId}
               onToggleMenu={toggleMenu}
               onCloseMenu={closeMenu}
@@ -149,9 +166,13 @@ export default function UsersListPage() {
         </div>
 
         {!isLoading && filteredUsers.length > 0 && (
-          <p className="mt-4 text-xs text-text-subtle">
-            Mostrando {filteredUsers.length} de {users.length} usuarios
-          </p>
+          <ListPagination
+            page={currentPage}
+            pageSize={ITEMS_PER_PAGE}
+            totalItems={filteredUsers.length}
+            itemLabel="usuarios"
+            onPageChange={setPage}
+          />
         )}
 
         {pendingAction && pendingAction.action !== "edit" && (

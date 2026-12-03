@@ -8,3 +8,4 @@ coverage/
 *.tsbuildinfo
 BackEnd/backendsana/openapi/
 BackEnd/backendsana/reports/
+BackEnd/backendsana/tsconfig.build.tsbuildinfo

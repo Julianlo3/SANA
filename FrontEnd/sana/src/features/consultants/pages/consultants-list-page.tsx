@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarCheck, Clock3, Mail, Phone, Search, User, UserPlus } from "lucide-react";
 import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
+import ListPagination from "@/components/ui/list-pagination";
 import { formatRelativeDate } from "@/lib/format/date-time";
 import { ApiError } from "@/types/api-types";
 import {
@@ -22,6 +23,8 @@ type Props = {
   canCreate?: boolean;
 };
 
+const ITEMS_PER_PAGE = 6;
+
 /**
  * Displays a list of consultants based on the viewer's role.
  * @param param0 The props containing the viewer's role.
@@ -36,6 +39,7 @@ export default function ConsultantsListPage({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -85,6 +89,15 @@ export default function ConsultantsListPage({
   const filteredConsultants = consultants.filter((consultant) =>
     consultant.fullName.toLowerCase().includes(query.toLowerCase()),
   );
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filteredConsultants.length / ITEMS_PER_PAGE),
+  );
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageConsultants = filteredConsultants.slice(
+    currentPage * ITEMS_PER_PAGE,
+    (currentPage + 1) * ITEMS_PER_PAGE,
+  );
 
   function detailHref(id: number): string {
     return viewerRole === "psychologist"
@@ -123,7 +136,10 @@ export default function ConsultantsListPage({
         <input
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(0);
+          }}
           placeholder="Buscar por nombre"
           className="w-full rounded-full border border-border bg-surface py-2.5 pl-11 pr-4 text-sm text-text placeholder:text-text-subtle focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
@@ -150,7 +166,7 @@ export default function ConsultantsListPage({
               No hay consultantes que coincidan con la búsqueda.
             </p>
           ) : (
-            filteredConsultants.map((consultant) => (
+            pageConsultants.map((consultant) => (
               <Link
                 key={consultant.id}
                 href={detailHref(consultant.id)}
@@ -205,6 +221,15 @@ export default function ConsultantsListPage({
             ))
           )}
         </div>
+      )}
+      {!isLoading && !loadError && filteredConsultants.length > 0 && (
+        <ListPagination
+          page={currentPage}
+          pageSize={ITEMS_PER_PAGE}
+          totalItems={filteredConsultants.length}
+          itemLabel="consultantes"
+          onPageChange={setPage}
+        />
       )}
     </div>
   );

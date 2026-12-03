@@ -21,10 +21,8 @@ import {
   formatSignedPercent,
   humanizeToken,
 } from "../lib/report-format";
-import {
-  buildDonorDonationSummary,
-  getDonorFilterOptions,
-} from "../lib/donation-donor-summary";
+import { buildDonorDonationSummary } from "../lib/donation-donor-summary";
+import { estimateDonationSettlement } from "../lib/donation-settlement-estimate";
 import { buildMonthlyDonationTrend } from "../lib/donation-monthly-trend";
 import type {
   AttendanceReport,
@@ -56,10 +54,6 @@ type DonationReportKind = Extract<
 >;
 type PsychologistFilterOption = { id: number; name: string };
 type PaymentMethodOption = { value: string; label: string };
-type DonorFilterState = {
-  donorKey: string;
-  onDonorKeyChange: (donorKey: string) => void;
-};
 
 /**
  * Extracts selectable psychologists from an attendance report.
@@ -238,13 +232,13 @@ function GeneralReportView({
       detail: getComparisonDetail(report.users.comparisonWithPrevious.percentage),
     },
     {
-      label: "Donaciones confirmadas",
+      label: "Donaciones confirmadas (cobrado)",
       value: formatMoney(report.donations.totalAmountInCents, report.donations.currency),
-      detail: getMoneyComparisonDetail(
+      detail: `Total cobrado antes de comisiones de Wompi. ${getMoneyComparisonDetail(
         report.donations.amountComparison.differenceInCents,
         report.donations.amountComparison.percentage,
         report.donations.currency,
-      ),
+      )}`,
     },
   ];
 
@@ -605,49 +599,60 @@ function AttendanceReportView({
 /**
  * Renders donation history charts, donor summary, and transactions.
  * @param report Donation history report response.
- * @param selectedDonorKey Current donor filter key.
- * @param onDonorKeyChange Updates or clears the donor filter.
  * @returns Donation history content.
  */
 function DonationsHistoryView({
   report,
-  selectedDonorKey,
-  onDonorKeyChange,
 }: Readonly<{
   report: DonationsHistoryReport;
-  selectedDonorKey: string;
-  onDonorKeyChange: (donorKey: string) => void;
 }>) {
+  const [donorSearch, setDonorSearch] = useState("");
   const { summary } = report;
-  const donorOptions = getDonorFilterOptions(report.transactions);
-  const effectiveDonorKey = donorOptions.some(
-    (option) => option.value === selectedDonorKey,
-  )
-    ? selectedDonorKey
-    : "";
-  const donorSummary = buildDonorDonationSummary(report.transactions, report.period, {
-    donorKey: effectiveDonorKey || undefined,
-  });
+  const donorSummary = buildDonorDonationSummary(
+    report.transactions,
+    report.period,
+    { searchQuery: donorSearch },
+  );
   const donorBars = donorSummary.donors.map((donor) => ({
     label: donor.label,
     value: Number(BigInt(donor.amountInCents)),
     detail: formatMoney(donor.amountInCents, summary.currency),
   }));
-  const rows: ReportTableRow[] = report.transactions.map((transaction) => ({
-    id: transaction.donId,
-    cells: [
-      getDateTimeLabel(transaction.createdAt),
-      transaction.reference || transaction.wompiTransactionId || "—",
-      transaction.donorFullName ?? "Donante sin identificar",
-      transaction.donorEmailMasked ?? "—",
-      humanizeToken(transaction.status),
-      humanizeToken(transaction.paymentMethodType ?? "No informado"),
-      formatMoney(transaction.amountInCents, transaction.currency),
-    ],
-  }));
+  const rows: ReportTableRow[] = report.transactions.map((transaction) => {
+    const settlement =
+      transaction.status.toUpperCase() === "APPROVED"
+        ? estimateDonationSettlement(transaction.amountInCents)
+        : null;
+
+    return {
+      id: transaction.donId,
+      cells: [
+        getDateTimeLabel(transaction.createdAt),
+        transaction.reference || transaction.wompiTransactionId || "—",
+        transaction.donorFullName ?? "Donante sin identificar",
+        transaction.donorEmailMasked ?? "—",
+        humanizeToken(transaction.status),
+        humanizeToken(transaction.paymentMethodType ?? "No informado"),
+        formatMoney(transaction.amountInCents, transaction.currency),
+        settlement
+          ? formatMoney(settlement.feeInCents, transaction.currency)
+          : "—",
+        settlement
+          ? formatMoney(settlement.netAmountInCents, transaction.currency)
+          : "—",
+      ],
+    };
+  });
 
   return (
     <div className="space-y-6">
+      <p className="rounded-xl border border-border bg-surface-muted px-4 py-3 text-xs leading-relaxed text-text-muted">
+        Los montos agregados reflejan los importes registrados en las
+        transacciones, sin descontar comisiones. Para transacciones aprobadas,
+        la tabla estima comisión y neto con la tarifa pública de Wompi; no son
+        valores de liquidación y pueden diferir de la comisión real o de tarifas
+        negociadas.
+      </p>
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartCard title="Transacciones por estado">
           <BreakdownBars
@@ -668,42 +673,39 @@ function DonationsHistoryView({
           />
         </ChartCard>
       </div>
-      <ChartCard title="Monto confirmado por donante">
+      <ChartCard title="Monto cobrado por donante">
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <label htmlFor="donor-filter" className="min-w-60 flex-1">
             <span className="text-xs font-semibold text-text-muted">
-              Donante (correo enmascarado cuando está disponible)
+              Buscar donantes por nombre o correo enmascarado
             </span>
-            <select
+            <input
               id="donor-filter"
-              value={effectiveDonorKey}
-              onChange={(event) => onDonorKeyChange(event.target.value)}
+              type="search"
+              value={donorSearch}
+              onChange={(event) => setDonorSearch(event.target.value)}
+              placeholder="Escribe para filtrar donantes"
+              autoComplete="off"
               className={FIELD_CLASS}
-            >
-              <option value="">Vista general</option>
-              {donorOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
           </label>
-          {effectiveDonorKey && (
+          {donorSearch && (
             <button
               type="button"
-              onClick={() => onDonorKeyChange("")}
+              onClick={() => setDonorSearch("")}
               className="mb-0.5 shrink-0 rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-primary-dark transition hover:border-primary"
             >
-              Limpiar
+              Limpiar búsqueda
             </button>
           )}
         </div>
         {donorSummary.donors.length ? (
           <>
             <p className="mb-3 text-xs text-text-subtle">
-              Suma de donaciones confirmadas durante el periodo seleccionado.{" "}
-              {effectiveDonorKey
-                ? "Se muestra el donante seleccionado."
+              Suma del valor cobrado por donante durante el periodo seleccionado,
+              antes de comisiones.{" "}
+              {donorSearch.trim()
+                ? `Se muestran las coincidencias para “${donorSearch.trim()}”.`
                 : "La vista general muestra los tres donantes principales; “Otros” agrupa al resto, incluidos los anónimos que no estén en el top 3."}
             </p>
             {summary.totalTransactions > report.transactions.length && (
@@ -721,8 +723,9 @@ function DonationsHistoryView({
           </>
         ) : (
           <p className="rounded-xl bg-surface-muted px-4 py-8 text-center text-sm text-text-subtle">
-            No hay donaciones confirmadas para representar en este periodo y
-            con los filtros seleccionados.
+            {donorSearch.trim()
+              ? "No hay donantes que coincidan con la búsqueda en este periodo."
+              : "No hay donaciones confirmadas para representar en este periodo."}
           </p>
         )}
       </ChartCard>
@@ -735,7 +738,9 @@ function DonationsHistoryView({
             "Correo",
             "Estado",
             "Medio",
-            "Monto",
+            "Importe Wompi",
+            "Comisión Wompi (est.)",
+            "Neto estimado",
           ]}
           rows={rows}
         />
@@ -758,13 +763,13 @@ function DonationsEvolutionView({
   const monthlyTrend = buildMonthlyDonationTrend(report.timeline, report.period);
   const metrics: ReportMetric[] = [
     {
-      label: "Aportes confirmados",
+      label: "Aportes confirmados (cobrado)",
       value: formatMoney(summary.totalAmountInCents, summary.currency),
-      detail: getMoneyComparisonDetail(
+      detail: `Total cobrado antes de comisiones de Wompi. ${getMoneyComparisonDetail(
         comparisonWithPrevious.differenceInCents,
         comparisonWithPrevious.percentageVariation,
         summary.currency,
-      ),
+      )}`,
     },
     {
       label: "Número de aportes",
@@ -774,12 +779,12 @@ function DonationsEvolutionView({
       ),
     },
     {
-      label: "Aporte promedio",
+      label: "Aporte promedio (cobrado)",
       value: formatMoney(summary.averageAmountInCents, summary.currency),
       detail: "Entre las transacciones confirmadas",
     },
     {
-      label: "Mayor aporte",
+      label: "Mayor aporte cobrado",
       value: summary.highestAmountInCents
         ? formatMoney(summary.highestAmountInCents, summary.currency)
         : "—",
@@ -803,12 +808,13 @@ function DonationsEvolutionView({
           />
         </ChartCard>
       </div>
-      <ChartCard title="Monto total donado por mes">
+      <ChartCard title="Monto cobrado por mes en el periodo">
         {monthlyTrend.hasDonations ? (
           <div>
             <p className="mb-3 text-xs text-text-subtle">
-              Suma de donaciones confirmadas por mes calendario; el primer y
-              último mes pueden ser parciales según el periodo seleccionado.
+              Suma del valor cobrado antes de comisiones, agrupado por mes
+              calendario dentro del periodo seleccionado ({report.period.periodLabel}).
+              Solo cubre todo el año si el rango elegido es anual.
               Desplaza horizontalmente para revisar todos los meses en periodos
               extensos.
             </p>
@@ -1155,14 +1161,12 @@ function getReportPeriod(response: ReportResponse | null): ReportPeriod | null {
  * Selects the report view matching the active response type.
  * @param response Loaded report response.
  * @param onSelectPsychologist Psychologist filter callback.
- * @param donorFilter Donor filter state and callback.
  * @param selectedAppointmentState Optional appointment state filter.
  * @returns The matching report view, or null when no response is loaded.
  */
 function renderReport(
   response: ReportResponse | null,
   onSelectPsychologist: (psyId: number) => void,
-  donorFilter: DonorFilterState,
   selectedAppointmentState?: string,
 ) {
   if (!response) return null;
@@ -1184,13 +1188,7 @@ function renderReport(
         />
       );
     case "donations-history":
-      return (
-        <DonationsHistoryView
-          report={response.data}
-          selectedDonorKey={donorFilter.donorKey}
-          onDonorKeyChange={donorFilter.onDonorKeyChange}
-        />
-      );
+      return <DonationsHistoryView report={response.data} />;
     case "donations-evolution":
       return <DonationsEvolutionView report={response.data} />;
   }
@@ -1216,7 +1214,6 @@ export default function ReportsDashboardPage() {
   const [paymentMethodOptions, setPaymentMethodOptions] = useState<
     PaymentMethodOption[]
   >([]);
-  const [selectedDonorKey, setSelectedDonorKey] = useState("");
   const activeKind: ReportKind =
     activeSection === "donations" ? donationView : activeSection;
   const { response, isLoading, error, refresh } = useReportsDashboard(
@@ -1535,10 +1532,6 @@ export default function ReportsDashboardPage() {
           {!isLoading && !error && response && renderReport(
             response,
             selectPsychologist,
-            {
-              donorKey: selectedDonorKey,
-              onDonorKeyChange: setSelectedDonorKey,
-            },
             query.state,
           )}
         </section>
