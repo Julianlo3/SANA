@@ -1332,124 +1332,144 @@ VALUES
 
 INSERT INTO public.donation (
     don_id, don_wompi_transaction_id, don_reference, don_amount_in_cents,
+    don_percentage_fee_in_cents, don_fixed_fee_in_cents, don_iva_in_cents,
+    don_fee_in_cents, don_net_amount_in_cents,
     don_currency, don_status, don_payment_method_type,
     don_donor_email, don_donor_full_name, don_environment,
     don_wompi_created_at, don_created_at,
     don_terms_pd_id, don_terms_accepted_at, don_ip_address,
     don_donor_id, don_payment_method_id, don_description
 )
-VALUES
-    -- Periodo anterior (hace 35-70 días) — permite validar comparativos en reportes
-    (
-        1, '120456-1730000001-00001', 'SANA-DON-PREV-0001', 3500000,
-        'COP', 'APPROVED', 'CARD',
-        'donante.andrea@example.com', 'Andrea Carolina Mejía Soto', 'test',
-        pg_temp.seed_now() - interval '62 days', pg_temp.seed_now() - interval '62 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '62 days', '186.80.12.11',
-        1, 1, 'Aporte mensual para terapia infantil.'
-    ),
-    (
-        2, '120456-1730000002-00002', 'SANA-DON-PREV-0002', 20000000,
-        'COP', 'APPROVED', 'PSE',
-        'donante.empresa@example.com', 'Café Huila Sostenible S.A.S.', 'test',
-        pg_temp.seed_now() - interval '48 days', pg_temp.seed_now() - interval '48 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '48 days', '186.80.12.22',
-        2, 2, 'Donación corporativa de apoyo psicosocial.'
-    ),
-    (
-        3, '120456-1730000003-00003', 'SANA-DON-PREV-0003', 8000000,
-        'COP', 'APPROVED', 'NEQUI',
-        'donante.fundacion@example.com', 'Aliados por la Niñez del Sur', 'test',
-        pg_temp.seed_now() - interval '40 days', pg_temp.seed_now() - interval '40 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '40 days', '186.80.12.33',
-        6, 3, 'Contribución jornada comunitaria Campoalegre.'
-    ),
-    (
-        4, '120456-1730000004-00004', 'SANA-DON-PREV-0004', 5000000,
-        'COP', 'DECLINED', 'CARD',
-        'donante.ricardo@example.com', 'Ricardo Andrés Molina Pérez', 'test',
-        pg_temp.seed_now() - interval '36 days', pg_temp.seed_now() - interval '36 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '36 days', '186.80.12.44',
-        3, 1, 'Intento rechazado por entidad emisora.'
-    ),
+WITH raw_donations AS (
+    SELECT *
+    FROM (
+        VALUES
+            -- Periodo anterior (hace 35-70 días) — permite validar comparativos en reportes
+            (
+                1, '120456-1730000001-00001', 'SANA-DON-PREV-0001', 3500000::bigint,
+                'COP', 'APPROVED', 'CARD',
+                'donante.andrea@example.com', 'Andrea Carolina Mejía Soto', 'test',
+                pg_temp.seed_now() - interval '62 days', '186.80.12.11',
+                1, 1, 'Aporte mensual para terapia infantil.'
+            ),
+            (
+                2, '120456-1730000002-00002', 'SANA-DON-PREV-0002', 20000000::bigint,
+                'COP', 'APPROVED', 'PSE',
+                'donante.empresa@example.com', 'Café Huila Sostenible S.A.S.', 'test',
+                pg_temp.seed_now() - interval '48 days', '186.80.12.22',
+                2, 2, 'Donación corporativa de apoyo psicosocial.'
+            ),
+            (
+                3, '120456-1730000003-00003', 'SANA-DON-PREV-0003', 8000000::bigint,
+                'COP', 'APPROVED', 'NEQUI',
+                'donante.fundacion@example.com', 'Aliados por la Niñez del Sur', 'test',
+                pg_temp.seed_now() - interval '40 days', '186.80.12.33',
+                6, 3, 'Contribución jornada comunitaria Campoalegre.'
+            ),
+            (
+                4, '120456-1730000004-00004', 'SANA-DON-PREV-0004', 5000000::bigint,
+                'COP', 'DECLINED', 'CARD',
+                'donante.ricardo@example.com', 'Ricardo Andrés Molina Pérez', 'test',
+                pg_temp.seed_now() - interval '36 days', '186.80.12.44',
+                3, 1, 'Intento rechazado por entidad emisora.'
+            ),
 
-    -- Periodo actual (últimos 30 días y últimos 7 días) — cubre los 5 rangos de valor y los 5 estados
-    (
-        5, '120456-1730000005-00005', 'SANA-DON-CURR-0005', 1500000,   -- $15.000 (< $20.000)
-        'COP', 'APPROVED', 'NEQUI',
-        'donante.claudia@example.com', 'Claudia Patricia Tovar Díaz', 'test',
-        pg_temp.seed_now() - interval '16 days', pg_temp.seed_now() - interval '16 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '16 days', '186.80.14.10',
-        4, 3, 'Pequeño aporte con cariño para los niños.'
-    ),
-    (
-        6, '120456-1730000006-00006', 'SANA-DON-CURR-0006', 3500000,   -- $35.000 ($20.000 a $50.000)
-        'COP', 'APPROVED', 'CARD',
-        'donante.ricardo@example.com', 'Ricardo Andrés Molina Pérez', 'test',
-        pg_temp.seed_now() - interval '10 days', pg_temp.seed_now() - interval '10 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '10 days', '186.80.14.11',
-        3, 1, 'Aporte para programas de salud mental infantil.'
-    ),
-    (
-        7, '120456-1730000007-00007', 'SANA-DON-CURR-0007', 7500000,   -- $75.000 ($50.000 a $100.000)
-        'COP', 'APPROVED', 'BANCOLOMBIA_TRANSFER',
-        'donante.andrea@example.com', 'Andrea Carolina Mejía Soto', 'test',
-        pg_temp.seed_now() - interval '2 days', pg_temp.seed_now() - interval '2 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '2 days', '186.80.14.12',
-        1, 4, 'Donación recurrente para atención psicológica gratuita.'
-    ),
-    (
-        8, '120456-1730000008-00008', 'SANA-DON-CURR-0008', 25000000,  -- $250.000 ($100.000 a $500.000)
-        'COP', 'APPROVED', 'PSE',
-        'donante.patricia@example.com', 'Patricia Elena Rojas Morales', 'test',
-        pg_temp.seed_now() - interval '1 day', pg_temp.seed_now() - interval '1 day',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '1 day', '186.80.14.13',
-        7, 2, 'Apoyo a paquetes de atención de población vulnerable.'
-    ),
-    (
-        9, '120456-1730000009-00009', 'SANA-DON-CURR-0009', 75000000,  -- $750.000 (Más de $500.000)
-        'COP', 'APPROVED', 'BANCOLOMBIA_TRANSFER',
-        'donante.empresa@example.com', 'Café Huila Sostenible S.A.S.', 'test',
-        pg_temp.seed_now() - interval '5 days', pg_temp.seed_now() - interval '5 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '5 days', '186.80.14.14',
-        2, 4, 'Patrocinio trimestral Fundación Dejando Huellas Felices.'
-    ),
-    (
-        10, '120456-1730000010-00010', 'SANA-DON-CURR-0010', 5000000,
-        'COP', 'PENDING', 'PSE',
-        'donante.mateo@example.com', 'Mateo Esteban Díaz Vargas', 'test',
-        pg_temp.seed_now() - interval '4 days', pg_temp.seed_now() - interval '4 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '4 days', '186.80.14.15',
-        5, 2, 'Transacción PSE pendiente de confirmación bancaria.'
-    ),
-    (
-        11, '120456-1730000011-00011', 'SANA-DON-CURR-0011', 4000000,
-        'COP', 'VOIDED', 'CARD',
-        'donante.javier@example.com', 'Javier Mauricio Peña Lozano', 'test',
-        pg_temp.seed_now() - interval '8 days', pg_temp.seed_now() - interval '8 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '8 days', '186.80.14.16',
-        8, 1, 'Transacción anulada por el tarjetahabiente.'
-    ),
-    (
-        12, '120456-1730000012-00012', 'SANA-DON-CURR-0012', 2000000,
-        'COP', 'ERROR', 'NEQUI',
-        'donante.javier@example.com', 'Javier Mauricio Peña Lozano', 'test',
-        pg_temp.seed_now() - interval '8 days', pg_temp.seed_now() - interval '8 days',
-        (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
-        pg_temp.seed_now() - interval '8 days', '186.80.14.17',
-        8, 3, 'Error temporal de comunicación con pasarela.'
-    );
+            -- Periodo actual (últimos 30 días y últimos 7 días) — cubre los 5 rangos de valor y los 5 estados
+            (
+                5, '120456-1730000005-00005', 'SANA-DON-CURR-0005', 1500000::bigint,   -- $15.000 (< $20.000)
+                'COP', 'APPROVED', 'NEQUI',
+                'donante.claudia@example.com', 'Claudia Patricia Tovar Díaz', 'test',
+                pg_temp.seed_now() - interval '16 days', '186.80.14.10',
+                4, 3, 'Pequeño aporte con cariño para los niños.'
+            ),
+            (
+                6, '120456-1730000006-00006', 'SANA-DON-CURR-0006', 3500000::bigint,   -- $35.000 ($20.000 a $50.000)
+                'COP', 'APPROVED', 'CARD',
+                'donante.ricardo@example.com', 'Ricardo Andrés Molina Pérez', 'test',
+                pg_temp.seed_now() - interval '10 days', '186.80.14.11',
+                3, 1, 'Aporte para programas de salud mental infantil.'
+            ),
+            (
+                7, '120456-1730000007-00007', 'SANA-DON-CURR-0007', 7500000::bigint,   -- $75.000 ($50.000 a $100.000)
+                'COP', 'APPROVED', 'BANCOLOMBIA_TRANSFER',
+                'donante.andrea@example.com', 'Andrea Carolina Mejía Soto', 'test',
+                pg_temp.seed_now() - interval '2 days', '186.80.14.12',
+                1, 4, 'Donación recurrente para atención psicológica gratuita.'
+            ),
+            (
+                8, '120456-1730000008-00008', 'SANA-DON-CURR-0008', 25000000::bigint,  -- $250.000 ($100.000 a $500.000)
+                'COP', 'APPROVED', 'PSE',
+                'donante.patricia@example.com', 'Patricia Elena Rojas Morales', 'test',
+                pg_temp.seed_now() - interval '1 day', '186.80.14.13',
+                7, 2, 'Apoyo a paquetes de atención de población vulnerable.'
+            ),
+            (
+                9, '120456-1730000009-00009', 'SANA-DON-CURR-0009', 75000000::bigint,  -- $750.000 (Más de $500.000)
+                'COP', 'APPROVED', 'BANCOLOMBIA_TRANSFER',
+                'donante.empresa@example.com', 'Café Huila Sostenible S.A.S.', 'test',
+                pg_temp.seed_now() - interval '5 days', '186.80.14.14',
+                2, 4, 'Patrocinio trimestral Fundación Dejando Huellas Felices.'
+            ),
+            (
+                10, '120456-1730000010-00010', 'SANA-DON-CURR-0010', 5000000::bigint,
+                'COP', 'PENDING', 'PSE',
+                'donante.mateo@example.com', 'Mateo Esteban Díaz Vargas', 'test',
+                pg_temp.seed_now() - interval '4 days', '186.80.14.15',
+                5, 2, 'Transacción PSE pendiente de confirmación bancaria.'
+            ),
+            (
+                11, '120456-1730000011-00011', 'SANA-DON-CURR-0011', 4000000::bigint,
+                'COP', 'VOIDED', 'CARD',
+                'donante.javier@example.com', 'Javier Mauricio Peña Lozano', 'test',
+                pg_temp.seed_now() - interval '8 days', '186.80.14.16',
+                8, 1, 'Transacción anulada por el tarjetahabiente.'
+            ),
+            (
+                12, '120456-1730000012-00012', 'SANA-DON-CURR-0012', 2000000::bigint,
+                'COP', 'ERROR', 'NEQUI',
+                'donante.javier@example.com', 'Javier Mauricio Peña Lozano', 'test',
+                pg_temp.seed_now() - interval '8 days', '186.80.14.17',
+                8, 3, 'Error temporal de comunicación con pasarela.'
+            )
+    ) AS v(
+        don_id, txn_id, ref, amount_cents, currency, status, method_type,
+        donor_email, donor_name, env, created_at, ip_addr,
+        donor_id, payment_method_id, description
+    )
+),
+with_fees AS (
+    SELECT
+        r.*,
+        CASE WHEN r.status = 'APPROVED' THEN ((r.amount_cents / 100) * 265 + 5000) / 10000 * 100 ELSE 0::bigint END AS pct_fee,
+        CASE WHEN r.status = 'APPROVED' THEN 70000::bigint ELSE 0::bigint END AS fixed_fee,
+        CASE WHEN r.status = 'APPROVED' THEN LEAST(r.amount_cents, ((r.amount_cents / 100) * 31535 + 833500000) / 1000000 * 100) ELSE 0::bigint END AS total_fee
+    FROM raw_donations r
+)
+SELECT
+    w.don_id,
+    w.txn_id,
+    w.ref,
+    w.amount_cents,
+    w.pct_fee,
+    w.fixed_fee,
+    w.total_fee - w.pct_fee - w.fixed_fee,
+    w.total_fee,
+    CASE WHEN w.status = 'APPROVED' THEN w.amount_cents - w.total_fee ELSE 0::bigint END,
+    w.currency,
+    w.status,
+    w.method_type,
+    w.donor_email,
+    w.donor_name,
+    w.env,
+    w.created_at,
+    w.created_at,
+    (SELECT pd_id FROM public.policy_documents WHERE pd_type = 'donation_terms' ORDER BY pd_effective_from DESC, pd_id DESC LIMIT 1),
+    w.created_at,
+    w.ip_addr,
+    w.donor_id,
+    w.payment_method_id,
+    w.description
+FROM with_fees w;
 
 -- =============================================================================
 -- 14. CONTENIDO INSTITUCIONAL CMS

@@ -684,6 +684,11 @@ CREATE TABLE public.donation (
     don_wompi_transaction_id varchar(100) NOT NULL,
     don_reference varchar(100) NOT NULL,
     don_amount_in_cents bigint NOT NULL,
+    don_percentage_fee_in_cents bigint NOT NULL DEFAULT 0,
+    don_fixed_fee_in_cents bigint NOT NULL DEFAULT 0,
+    don_iva_in_cents bigint NOT NULL DEFAULT 0,
+    don_fee_in_cents bigint NOT NULL DEFAULT 0,
+    don_net_amount_in_cents bigint NOT NULL DEFAULT 0,
     don_currency varchar(5) NOT NULL DEFAULT 'COP',
     don_status varchar(30) NOT NULL,
     don_payment_method_type varchar(50),
@@ -701,6 +706,20 @@ CREATE TABLE public.donation (
     CONSTRAINT donation_pkey PRIMARY KEY (don_id),
     CONSTRAINT donation_don_wompi_transaction_id_key UNIQUE (don_wompi_transaction_id),
     CONSTRAINT "Donation_amount_ck" CHECK (don_amount_in_cents > 0),
+    CONSTRAINT "Donation_fee_amounts_ck" CHECK (
+        don_percentage_fee_in_cents >= 0
+        AND don_fixed_fee_in_cents >= 0
+        AND don_iva_in_cents >= 0
+        AND don_fee_in_cents >= 0
+        AND don_net_amount_in_cents >= 0
+    ),
+    CONSTRAINT "Donation_fee_breakdown_ck" CHECK (
+        don_fee_in_cents = don_percentage_fee_in_cents + don_fixed_fee_in_cents + don_iva_in_cents
+    ),
+    CONSTRAINT "Donation_approved_net_ck" CHECK (
+        (don_status = 'APPROVED' AND don_amount_in_cents = don_fee_in_cents + don_net_amount_in_cents)
+        OR (don_status <> 'APPROVED' AND don_fee_in_cents = 0 AND don_net_amount_in_cents = 0)
+    ),
     CONSTRAINT "Donation_state_ck" CHECK (
         don_status IN ('CHECKOUT', 'PENDING', 'APPROVED', 'DECLINED', 'VOIDED', 'ERROR')
     )
@@ -708,6 +727,24 @@ CREATE TABLE public.donation (
 
 COMMENT ON TABLE public.donation
     IS E'Transacciones de donaciones procesadas mediante Wompi y su aceptacion de condiciones legales';
+COMMENT ON COLUMN public.donation.don_amount_in_cents
+    IS E'Valor bruto donado/cobrado en Wompi expresado en centavos';
+COMMENT ON COLUMN public.donation.don_percentage_fee_in_cents
+    IS E'Comision variable estimada de Wompi (2,65% sobre el pago total) en centavos; 0 en transacciones no aprobadas';
+COMMENT ON COLUMN public.donation.don_fixed_fee_in_cents
+    IS E'Comision fija estimada de Wompi ($700 COP) en centavos; 0 en transacciones no aprobadas';
+COMMENT ON COLUMN public.donation.don_iva_in_cents
+    IS E'IVA estimado (19% sobre la comision de Wompi) en centavos; 0 en transacciones no aprobadas';
+COMMENT ON COLUMN public.donation.don_fee_in_cents
+    IS E'Comision total estimada de Wompi + IVA (variable + fija + IVA) en centavos; 0 en transacciones no aprobadas';
+COMMENT ON COLUMN public.donation.don_net_amount_in_cents
+    IS E'Valor real neto que recibe la fundacion tras descontar la comision Wompi + IVA en centavos; 0 en transacciones no aprobadas';
+COMMENT ON CONSTRAINT "Donation_fee_amounts_ck" ON public.donation
+    IS E'Garantiza que todos los componentes de comision y el monto neto sean no negativos';
+COMMENT ON CONSTRAINT "Donation_fee_breakdown_ck" ON public.donation
+    IS E'Garantiza que la comision total equivalga exactamente a la suma de comision variable, fija e IVA';
+COMMENT ON CONSTRAINT "Donation_approved_net_ck" ON public.donation
+    IS E'En donaciones aprobadas exige don_amount_in_cents = don_fee_in_cents + don_net_amount_in_cents; en otros estados la comision y neto son 0';
 COMMENT ON COLUMN public.donation.don_terms_pd_id
     IS E'Identificador del documento de condiciones de donacion (donation_terms) que acepto el donante';
 COMMENT ON COLUMN public.donation.don_terms_accepted_at

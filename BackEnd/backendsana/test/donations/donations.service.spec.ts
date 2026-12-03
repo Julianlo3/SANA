@@ -85,6 +85,11 @@ describe('DonationsService.createCheckout', () => {
       donReference: result.reference,
       donWompiTransactionId: `checkout:${result.reference}`,
       donAmountInCents: '5000000',
+      donPercentageFeeInCents: '0',
+      donFixedFeeInCents: '0',
+      donIvaInCents: '0',
+      donFeeInCents: '0',
+      donNetAmountInCents: '0',
       donCurrency: 'COP',
       donStatus: CHECKOUT_STATUS,
       donDonorEmail: 'ana@example.com',
@@ -93,6 +98,14 @@ describe('DonationsService.createCheckout', () => {
       donIpAddress: '203.0.113.7',
     });
     expect(saved.donTermsAcceptedAt).toBeInstanceOf(Date);
+    expect(result.feeBreakdown).toEqual({
+      grossAmountInCents: '5000000',
+      percentageFeeInCents: '132500',
+      fixedFeeInCents: '70000',
+      ivaInCents: '38500',
+      totalFeeInCents: '241000',
+      netAmountInCents: '4759000',
+    });
   });
 
   it('returns the Wompi integrity signature for the reference, amount and currency', async () => {
@@ -201,6 +214,12 @@ describe('DonationsService webhook with a checkout', () => {
     expect(checkout).toMatchObject({
       donId: 3,
       donWompiTransactionId: '1234-1700000000-00001',
+      donAmountInCents: '5000000',
+      donPercentageFeeInCents: '132500',
+      donFixedFeeInCents: '70000',
+      donIvaInCents: '38500',
+      donFeeInCents: '241000',
+      donNetAmountInCents: '4759000',
       donStatus: 'APPROVED',
       donPaymentMethodType: 'NEQUI',
       donTermsPdId: 10,
@@ -250,9 +269,13 @@ describe('DonationsService webhook with a checkout', () => {
     expect(sent.subject).toContain('¡Gracias por tu donación!');
     expect(sent.html).toContain('Ana Donante');
     expect(sent.html).toContain('SANA-DON-EMAIL-01');
+    expect(sent.html).toContain('2.410');
+    expect(sent.html).toContain('47.590');
     expect(sent.html).toContain('https://wompi.com/es/co/transacciones');
     expect(sent.text).toContain('Ana Donante');
     expect(sent.text).toContain('SANA-DON-EMAIL-01');
+    expect(sent.text).toContain('2.410');
+    expect(sent.text).toContain('47.590');
   });
 
   it('does not resend the thank-you email when Wompi retries an already registered transaction', async () => {

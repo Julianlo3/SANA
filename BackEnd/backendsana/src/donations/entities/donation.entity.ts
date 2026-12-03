@@ -14,8 +14,29 @@ export class Donation {
   @Column({ name: 'don_reference', type: 'varchar', length: 100 })
   donReference!: string;
 
+  /** Gross amount paid by the donor in Wompi, in integer cents. */
   @Column({ name: 'don_amount_in_cents', type: 'bigint' })
   donAmountInCents!: string;
+
+  /** Estimated Wompi variable fee (2.65%), in integer cents (0 when not APPROVED). */
+  @Column({ name: 'don_percentage_fee_in_cents', type: 'bigint', default: '0' })
+  donPercentageFeeInCents!: string;
+
+  /** Estimated Wompi fixed fee ($700 COP), in integer cents (0 when not APPROVED). */
+  @Column({ name: 'don_fixed_fee_in_cents', type: 'bigint', default: '0' })
+  donFixedFeeInCents!: string;
+
+  /** Estimated VAT (19% over Wompi fee), in integer cents (0 when not APPROVED). */
+  @Column({ name: 'don_iva_in_cents', type: 'bigint', default: '0' })
+  donIvaInCents!: string;
+
+  /** Estimated total Wompi fee + VAT (`percentage + fixed + iva`), in integer cents. */
+  @Column({ name: 'don_fee_in_cents', type: 'bigint', default: '0' })
+  donFeeInCents!: string;
+
+  /** Actual net amount received by the foundation (`gross - fee`), in integer cents. */
+  @Column({ name: 'don_net_amount_in_cents', type: 'bigint', default: '0' })
+  donNetAmountInCents!: string;
 
   @Column({ name: 'don_currency', type: 'varchar', length: 5, default: 'COP' })
   donCurrency!: string;

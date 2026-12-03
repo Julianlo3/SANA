@@ -30,10 +30,27 @@ export interface GeneralManagementReport {
   };
   donations: {
     confirmedDonationsCount: number;
+    /** Gross donated amount in cents. */
     totalAmountInCents: string;
+    /** Estimated total Wompi fee + VAT in cents. */
+    totalFeeInCents: string;
+    /** Estimated Wompi variable fee (2.65%) in cents. */
+    totalPercentageFeeInCents: string;
+    /** Estimated Wompi fixed fee ($700 COP per approved transaction) in cents. */
+    totalFixedFeeInCents: string;
+    /** Estimated VAT (19% on Wompi fee) in cents. */
+    totalIvaInCents: string;
+    /** Actual net amount received by the foundation in cents. */
+    totalNetAmountInCents: string;
     currency: string;
     countComparison: MetricComparison;
     amountComparison: {
+      currentAmountInCents: string;
+      previousAmountInCents: string;
+      differenceInCents: string;
+      percentage: number | null;
+    };
+    netAmountComparison: {
       currentAmountInCents: string;
       previousAmountInCents: string;
       differenceInCents: string;
@@ -46,6 +63,8 @@ export interface GeneralManagementReport {
     completedAppointmentsCount: number;
     donationsCount: number;
     donationsAmountInCents: string;
+    donationsFeeInCents: string;
+    donationsNetAmountInCents: string;
   }>;
 }
 
@@ -160,17 +179,25 @@ export interface DonationsHistoryReport {
     totalTransactions: number;
     confirmedCount: number;
     confirmedAmountInCents: string;
+    confirmedFeeInCents: string;
+    confirmedPercentageFeeInCents: string;
+    confirmedFixedFeeInCents: string;
+    confirmedIvaInCents: string;
+    confirmedNetAmountInCents: string;
     pendingCount: number;
     pendingAmountInCents: string;
     declinedCount: number;
     declinedAmountInCents: string;
     averageConfirmedAmountInCents: string;
+    averageConfirmedNetAmountInCents: string;
     currency: string;
   };
   byStatus: Array<{
     status: string;
     count: number;
     amountInCents: string;
+    feeInCents: string;
+    netAmountInCents: string;
     percentage: number;
   }>;
   byPaymentMethod: Array<{
@@ -178,6 +205,8 @@ export interface DonationsHistoryReport {
     count: number;
     confirmedCount: number;
     confirmedAmountInCents: string;
+    confirmedFeeInCents: string;
+    confirmedNetAmountInCents: string;
     percentage: number;
   }>;
   transactions: Array<{
@@ -185,6 +214,11 @@ export interface DonationsHistoryReport {
     wompiTransactionId: string;
     reference: string;
     amountInCents: string;
+    percentageFeeInCents: string;
+    fixedFeeInCents: string;
+    ivaInCents: string;
+    feeInCents: string;
+    netAmountInCents: string;
     currency: string;
     status: string;
     paymentMethodType: string | null;
@@ -202,9 +236,17 @@ export interface DonationsEvolutionReport {
   summary: {
     confirmedCount: number;
     totalAmountInCents: string;
+    totalFeeInCents: string;
+    totalPercentageFeeInCents: string;
+    totalFixedFeeInCents: string;
+    totalIvaInCents: string;
+    totalNetAmountInCents: string;
     averageAmountInCents: string;
+    averageNetAmountInCents: string;
     highestAmountInCents: string | null;
     lowestAmountInCents: string | null;
+    highestNetAmountInCents: string | null;
+    lowestNetAmountInCents: string | null;
     currency: string;
   };
   comparisonWithPrevious: {
@@ -212,17 +254,27 @@ export interface DonationsEvolutionReport {
     previousAmountInCents: string;
     differenceInCents: string;
     percentageVariation: number | null;
+    currentFeeInCents: string;
+    previousFeeInCents: string;
+    currentNetAmountInCents: string;
+    previousNetAmountInCents: string;
+    netDifferenceInCents: string;
+    netPercentageVariation: number | null;
     countComparison: MetricComparison;
   };
   valueRanges: Array<{
     rangeLabel: string;
     count: number;
     totalAmountInCents: string;
+    totalFeeInCents: string;
+    totalNetAmountInCents: string;
     percentageOfTotal: number;
   }>;
   timeline: Array<{
     date: string;
     count: number;
     amountInCents: string;
+    feeInCents: string;
+    netAmountInCents: string;
   }>;
 }

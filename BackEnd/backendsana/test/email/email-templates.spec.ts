@@ -197,6 +197,37 @@ describe('Email Templates & Visual Identity', () => {
       expect(email.text).toContain(DEFAULT_WOMPI_LOOKUP_URL);
     });
 
+    it('renders Wompi fee breakdown and actual net received amount when provided', () => {
+      const email = buildDonationThankYouEmail({
+        donorFullName: 'Ana Donante',
+        donorEmail: 'ana@example.com',
+        amountInCents: 2_151_100,
+        percentageFeeInCents: 57_000,
+        fixedFeeInCents: 70_000,
+        ivaInCents: 24_100,
+        feeInCents: 151_100,
+        netAmountInCents: 2_000_000,
+        currency: 'COP',
+        reference: 'SANA-DON-FEE-0001',
+      });
+
+      expect(email.html).toContain('21.511');
+      expect(email.html).toContain('Comisión Wompi + IVA (estimada):');
+      expect(email.html).toContain('1.511');
+      expect(email.html).toContain('570');
+      expect(email.html).toContain('700');
+      expect(email.html).toContain('241');
+      expect(email.html).toContain('Valor real recibido por la fundación:');
+      expect(email.html).toContain('20.000');
+
+      expect(email.text).toContain('Monto donado:');
+      expect(email.text).toContain('21.511');
+      expect(email.text).toContain('Comisión Wompi + IVA (estimada):');
+      expect(email.text).toContain('1.511');
+      expect(email.text).toContain('Valor real recibido por la fundación:');
+      expect(email.text).toContain('20.000');
+    });
+
     it('falls back to a warm greeting when donor name is omitted and escapes HTML', () => {
       const anonymous = buildDonationThankYouEmail({
         amountInCents: 2_000_000,
