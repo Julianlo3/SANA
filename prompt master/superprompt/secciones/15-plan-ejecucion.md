@@ -22,3 +22,21 @@
 - Pull Request revisado y aprobado.
 - Documentación afectada actualizada.
 - Desplegado en el entorno de pruebas.
+
+## 15.3 Equipo y roles del proyecto
+
+| Persona | Rol en el proyecto | Cuenta de Git |
+|---|---|---|
+| Dayana (Liseth Dayana Rivera Granada) | Líder del equipo; Product Owner y Scrum Master desde mediados de octubre de 2026; manuales y videos | `Liseth Rivera` |
+| Braian Rey | Desarrollo frontend | `BraianRey` |
+| Julián Rojas López | Desarrollo backend, base de datos y automatización | `Julián Rojas López` y `lopez` (son la misma persona) |
+| Andrés Felipe Sandino | Calidad (QA) y apoyo en desarrollo | `SandinoAND` |
+
+- El docente del curso es César Pardo. El cliente es la Fundación Dejando Huellas Felices.
+- El seguimiento detallado de quién hizo qué está en `prompt master/SEGUIMIENTO.md`.
+
+## 15.4 Cierre del proyecto
+
+- Cada miembro entra a la aplicación desplegada con cada rol, recorre los flujos y reporta los hallazgos en el canal `qa`; los de backend van a Julián.
+- Entregar los manuales y los videos (sección 13.3).
+- Resolver con la fundación el traspaso de derechos y de cuentas (decisión abierta DA-05).

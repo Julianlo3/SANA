@@ -98,12 +98,13 @@ No sobrescribir una aceptación al cambiar una política. Una solicitud de cita 
 
 La BD guarda URL de Cloudinary, no binarios. Antes de persistir, el backend valida que la URL pertenezca al cloud/folder del proyecto y que cumpla formato/tamaño permitido. El sitio público únicamente lee registros publicados/activos mediante endpoints públicos.
 
-## 6.8 Operación técnica y alcance no implementado
+## 6.8 Operación técnica, donaciones y paquetes
 
 | Tabla | Uso |
 |---|---|
 | `email_outbox` | Cola para Gmail API: destinatario/asunto/cuerpo mientras está pendiente; estado (`pending`, `sending`, `sent`, `failed`), intentos, lock, próximo intento y resultado. Al quedar `sent` o `failed`, el check exige borrar destinatario y contenido. |
-| `donors`, `donations`, `payment_method` | Existen en el SQL heredado para donaciones, pero no tienen módulo/API/frontend implementado actual. No exponer ni extender sin contrato de donaciones aprobado. |
+| `donors`, `donation`, `payment_method` | Las usa el módulo `donations`: la donación se inicia con una referencia y firma de integridad, y su estado lo confirma el webhook de Wompi. No editar estados manualmente. |
+| `care_packages` | Paquetes de sesiones del módulo `care-packages` (sugerencia, aprobación, sesiones y seguimiento). |
 
 ## 6.9 Reglas de evolución
 

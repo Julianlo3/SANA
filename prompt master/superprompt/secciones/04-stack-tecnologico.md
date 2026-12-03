@@ -3,7 +3,7 @@
 
 ## 4.1 Fuente de verdad y alcance
 
-Esta sección describe el stack **realmente instalado**. No inferir dependencias, infraestructura ni servicios a partir de las historias de usuario. Donaciones, reportes, WhatsApp y OAuth social directo para inicio de sesión aparecen en requisitos, pero no tienen módulo, endpoint ni pantalla implementados; son pendientes. Gmail OAuth2 existe exclusivamente para que el backend pueda enviar correo, no para autenticar usuarios.
+Esta sección describe el stack **realmente instalado**. No inferir dependencias, infraestructura ni servicios a partir de las historias de usuario. Donaciones (Wompi), reportes, paquetes de atención y Google Calendar ya tienen módulo, endpoints y pantallas. WhatsApp y OAuth social directo para inicio de sesión no están implementados y siguen pendientes. Gmail OAuth2 existe exclusivamente para que el backend pueda enviar correo, no para autenticar usuarios.
 
 ## 4.2 Tecnologías instaladas
 

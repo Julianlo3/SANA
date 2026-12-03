@@ -31,4 +31,13 @@
 | `docs/despliegue.md` | Procedimiento de despliegue y configuración de entornos |
 | `docs/decisiones.md` | Registro de decisiones (formato en 0.5) |
 
-[PENDIENTE: entregables académicos que deban generarse desde esta especificación.]
+## 13.3 Entregables de cierre (diciembre de 2026)
+
+| Entregable | Formato | Estado |
+|---|---|---|
+| Manual de usuario | Word (`SANA_Manual_de_Usuario.docx`), 9 capítulos: página pública y un capítulo por rol (consultante, psicólogo, asistente administrativa, administrador, marketing y diseño) | Redactado. Faltan las capturas de pantalla, marcadas en el documento como `[ IMAGEN n.n ]`. |
+| Manual técnico | Word (`SANA_Manual_Tecnico.docx`), 13 capítulos: arquitectura, instalación, variables de entorno, seguridad, integraciones, despliegue, CI/CD, mantenimiento y traspaso de cuentas | Redactado a partir del código. [CONFIRMAR: despliegue en Render, Vercel y Neon con quien administra esas cuentas.] |
+| Videos tutoriales por rol | Un video por rol con narración de voz de IA, como exige el docente | Guiones y descripciones listos para los cinco roles. [CONFIRMAR: grabación y publicación.] |
+| Actualización de historias de usuario y diagramas | Excel de HU y diagramas E/R, paquetes y despliegue | [PENDIENTE] |
+
+Convenciones de los manuales: colores de la fundación (turquesa `#43ACB6` y `#2E8C96`, rosado `#EB5886`, azul marino `#134176`), logo de la fundación en portada y encabezado, y tipografía Calibri para que se vea igual en cualquier computador.

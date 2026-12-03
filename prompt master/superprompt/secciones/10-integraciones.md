@@ -11,8 +11,10 @@
 | PostgreSQL en Neon | Persistencia transaccional. | Implementado mediante TypeORM/`pg`; esquema en `01-schema.sql` e inserciones iniciales en `02-inserts.sql`. |
 | Cloudinary | Carga y alojamiento de imágenes institucionales. | Implementado con REST: firma backend, carga directa navegador, verificación backend. |
 | Gmail API | Correo transaccional mediante OAuth2/HTTPS. | Implementado. Sin configuración completa se desactiva de forma segura. |
+| Google Calendar | Sincronización de citas confirmadas con un calendario. | Implementado en el backend; se activa con `ENABLE_GOOGLE_CALENDAR` y reutiliza las credenciales de Gmail si no tiene propias. |
+| Wompi | Cobro de donaciones y confirmación por webhook. | Implementado: inicio de donación, firma de integridad y webhook con validación de firma. Pruebas con llaves sandbox; producción con llaves `prod_`. |
 
-En un despliegue con Vercel y Render, Vercel aloja el frontend y Render aloja NestJS, incluida la integración Gmail API. Wompi, WhatsApp, Resend y SendGrid no están integrados en el código actual.
+En un despliegue con Vercel y Render, Vercel aloja el frontend y Render aloja NestJS, incluidas las integraciones con Gmail API, Google Calendar y Wompi. WhatsApp, Resend y SendGrid no están integrados en el código actual.
 
 ## 10.2 Auth0
 
@@ -86,13 +88,34 @@ TypeORM se conecta con `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USERNAME`, `D
 - Usar pool/timeout adecuado a la conexión Render–Neon y revisar límites de conexión del plan contratado. La configuración concreta se administra fuera del repositorio.
 - Hacer backups, restauración y rotación de contraseña desde Neon/proveedor; no hay automatización de backup declarada aquí.
 
-## 10.6 Integraciones planeadas, no implementadas
+## 10.6 Wompi (donaciones)
+
+**Flujo.**
+
+1. El frontend llama a `POST /donations/checkout`. El backend registra la aceptación de los términos de donación, genera la referencia y la firma de integridad SHA-256 (referencia + monto + moneda + secreto) y las devuelve.
+2. El donante paga en el widget de Wompi con la llave pública.
+3. Wompi llama a `POST /donations/webhooks/wompi`. El backend valida la firma del evento (`x-event-checksum`) con `WOMPI_EVENTS_SECRET` y registra el estado de la donación.
+4. Solo el `administrador` consulta donaciones (`GET /donations`, `GET /donations/:transactionId`) y los reportes de donaciones.
+
+**Configuración.** Backend: `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET`, `WOMPI_INTEGRITY_SECRET`. Frontend: solo `NEXT_PUBLIC_WOMPI_PUBLIC_KEY`.
+
+**Reglas.**
+
+- El secreto de integridad, la llave privada y el secreto de eventos viven solo en el backend; nunca en el frontend ni en el repositorio.
+- Sin `WOMPI_INTEGRITY_SECRET`, iniciar una donación responde `503`.
+- El estado de la donación lo define el webhook, no el navegador.
+- En despliegues con Vercel y Render, publicar primero el backend: si el frontend nuevo sale antes, `POST /donations/checkout` responde `404`.
+
+## 10.7 Google Calendar
+
+El módulo `calendar` sincroniza las citas confirmadas con el calendario configurado en `GOOGLE_CALENDAR_ID` (por defecto `primary`). Se activa con `ENABLE_GOOGLE_CALENDAR=true`. Usa `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` y `GOOGLE_CALENDAR_REFRESH_TOKEN`; si no se definen, reutiliza las credenciales de Gmail. Los fallos de Calendar no deben deshacer el caso de uso principal.
+
+## 10.8 Integraciones planeadas, no implementadas
 
 | Integración | Necesidad de producto | Precondiciones para implementar |
 |---|---|---|
-| Wompi | Donaciones y webhook de transacción. | Definir merchant, firma/verificación, idempotencia por transacción, estados, conciliación, datos de donante, retención y endpoints/roles. |
 | WhatsApp Business/BSP | Recordatorios y notificaciones. | Aprobación de plantillas, consentimiento/opt-out, proveedor, límites, webhooks y auditoría. |
 | Resend/SendGrid | Alternativa de correo. | Decisión de proveedor y un adapter de correo compatible con la outbox. |
-| Exportación PDF/Excel | Reportes. | Módulo de reportes, criterios agregados, autorización, formato, retención y prueba de que no exporta PII innecesaria. |
+| Exportación PDF/Excel | Reportes. | Los reportes ya se consultan en pantalla; la exportación no está implementada. Requiere formato, autorización, retención y prueba de que no exporta PII innecesaria. |
 
-No guardar llaves de Wompi/WhatsApp, secretos de webhook ni credenciales de proveedor en código o frontend. Toda integración nueva debe tener adapter server-side, validación de webhook/autenticidad, timeouts/reintentos/idempotencia, observabilidad sin PII, prueba de error y actualización de secciones 4, 6 y 9.
+No guardar llaves de Wompi o WhatsApp, secretos de webhook ni credenciales de proveedor en código o frontend. Toda integración nueva debe tener adapter server-side, validación de webhook/autenticidad, timeouts/reintentos/idempotencia, observabilidad sin PII, prueba de error y actualización de secciones 4, 6 y 9.

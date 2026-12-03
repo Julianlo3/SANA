@@ -44,8 +44,12 @@ La identidad sensible se deriva de `request.user` validado, nunca de un `userId`
 | `content` | Institucional, tarjetas, noticias, banners, galería y Cloudinary. |
 | `security-logs` | Rechazos por rol. |
 | `email` | Outbox Gmail API, OAuth2 de preparación, locks, reintentos y borrado de payload enviado. |
+| `calendar` | Sincronización de citas con Google Calendar; se activa con `ENABLE_GOOGLE_CALENDAR` y reutiliza las credenciales de Gmail si no tiene propias. |
+| `care-packages` | Paquetes de sesiones: sugerencia del psicólogo, aprobación o rechazo de la secretaria, agendamiento de sesiones, valoración de seguimiento y cierre o cancelación. |
+| `donations` | Inicio de donación (`POST /donations/checkout`), webhook de Wompi con validación de firma y consulta administrativa de donaciones. |
+| `reports` | Reportes del administrador: general, evolución de citas, asistencia, historial y evolución de donaciones. |
 
-No existen módulos implementados de donaciones, reportes ni WhatsApp. No inventar rutas o tablas sin contrato y decisión funcional aprobados.
+WhatsApp no está implementado (la variable `ENABLE_WHATSAPP` está reservada y apagada). No inventar rutas o tablas sin contrato y decisión funcional aprobados.
 
 ## 5.4 Patrones y reglas
 

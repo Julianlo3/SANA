@@ -98,6 +98,18 @@ La UI nunca sustituye el control backend. Las comprobaciones de pertenencia/asig
 - AUT-06. Una cuenta bloqueada o desactivada no puede iniciar sesión.
 - AUT-07. Los roles de frontend y backend deben usar los mismos valores técnicos exactos. Cambios de roles/permisos requieren actualizar API, pantallas, menú, pruebas y esta matriz.
 
-## 3.6 Alcance aún no implementado
+## 3.6 Donaciones, reportes y paquetes de atención
 
-- [PENDIENTE: definir roles y operaciones de donaciones, configuración de donaciones y reportes. No hay endpoints ni pantallas implementados que otorguen permisos para estas capacidades.]
+| Módulo | Operación | Acceso |
+|---|---|---|
+| Donaciones | `POST /donations/checkout` (inicia la donación) | Público, con verificación de origen y límite de 10 peticiones por minuto. |
+| Donaciones | `POST /donations/webhooks/wompi` | Lo llama Wompi; se valida la firma del evento (`x-event-checksum`). |
+| Donaciones | `GET /donations` y `GET /donations/:transactionId` | `administrador`. |
+| Reportes | `GET /reports/general`, `appointments-evolution`, `attendance`, `donations-history`, `donations-evolution` | Solo `administrador`. |
+| Paquetes | `POST /care-packages/suggest` | `psicologo`. |
+| Paquetes | Listar sugerencias, aprobar, rechazar, crear, agendar sesiones, finalizar y cancelar | `secretario`. |
+| Paquetes | `GET /care-packages/my-packages`, disponibilidad, agendar sesiones propias y valoración de seguimiento | `consultante`. |
+| Paquetes | `GET /care-packages/:id` | `secretario`, `psicologo` y `consultante`. |
+| Remisiones | `GET /appointments/referrals` y `GET /appointments/:id/referral-psychologists` | Consulta y asignación de remisiones en el módulo de citas; las gestiona la secretaria (ver sección 9). |
+
+- [CONFIRMAR: roles de configuración de medios de donación (HU de la épica HE-05). El código actual no incluye una pantalla de configuración; la donación se inicia desde el sitio público.]

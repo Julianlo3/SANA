@@ -4,7 +4,7 @@
 ## 9.1 Convenciones obligatorias
 
 - API Nest: HTTPS/JSON, prefijo fijo `/api/v1`. Frontend: llama solo a `/api/backend/*`; el route handler lo traduce a la API e incorpora `Authorization: Bearer <Auth0 access token>` cuando hay sesión.
-- No hay OpenAPI/Swagger configurado actualmente. Esta sección y DTOs son el contrato de trabajo; no afirmar que la documentación se genera sola hasta implementarlo.
+- El contrato OpenAPI se genera desde los controladores con `npm run openapi:generate` (backend) y se valida y publica como artefacto en el flujo `API documentation` de GitHub Actions. Esta sección y los DTOs siguen siendo el contrato de trabajo.
 - Métodos implementados: `GET`, `POST`, `PATCH`, `DELETE`. `DELETE` exitoso responde `204` sin cuerpo; creación responde `201`; lectura/actualización responde `200` salvo indicación contraria.
 - Entrada `application/json`; el pipe global transforma tipos, permite solo campos declarados y rechaza campos extra. Fechas civiles: `YYYY-MM-DD`; instantes: ISO 8601 con zona.
 - Rutas privadas requieren token Bearer válido y, normalmente, un `Origin` listado en `CORS_ORIGIN`. Rutas públicas con `OriginGuard` también requieren origen permitido cuando pasan por el backend; el BFF proporciona el origin esperado.
@@ -71,6 +71,18 @@ Roles: `Público`, `JWT` (cualquier sesión válida), `ADMIN`, `SECRETARIO`, `PS
 | POST | `/image-upload-signatures` | ADMIN o MARKETING | Firma temporal para carga a Cloudinary. |
 | GET | `/security-logs` | ADMIN | Eventos de rechazo con filtros de usuario/fecha. |
 | GET | `/public/content`, `/public/news`, `/public/news/:id`, `/public/banners`, `/public/gallery-images` | Público | Solo proyección publicable/activa; rate limit en controladores públicos. |
+| POST | `/donations/checkout` | Público | Inicia una donación: registra la aceptación de términos y devuelve referencia y firma de integridad. `OriginGuard`; límite de 10 por minuto. |
+| POST | `/donations/webhooks/wompi` | Wompi | Confirma la transacción; valida la firma del evento (`x-event-checksum`). |
+| GET | `/donations`, `/donations/:transactionId` | ADMIN | Lista y detalle de donaciones. |
+| GET | `/reports/general`, `/reports/appointments-evolution`, `/reports/attendance`, `/reports/donations-history`, `/reports/donations-evolution` | ADMIN | Reportes de gestión, asistencia y donaciones. |
+| POST | `/care-packages/suggest` | PSICÓLOGO | Sugerencia de paquete de sesiones para un consultante. |
+| GET | `/care-packages/suggestions`, `/care-packages` | SECRETARIO | Sugerencias pendientes y lista de paquetes. |
+| PATCH | `/care-packages/:id/approve`, `/:id/reject`, `/:id/finalize`, `/:id/cancel` | SECRETARIO | Aprobación, rechazo, cierre y cancelación. |
+| POST | `/care-packages`, `/care-packages/:id/appointments` | SECRETARIO | Crea un paquete y agenda sus sesiones. |
+| GET | `/care-packages/my-packages` | CONSULTANTE | Paquetes propios. |
+| GET, POST | `/care-packages/:id/availability`, `/:id/my-appointments`, `/:id/follow-up-valuation`, `/:id/follow-up-valuation/availability` | CONSULTANTE | Disponibilidad, agendamiento de sesiones propias y valoración de seguimiento. |
+| GET | `/care-packages/:id` | SECRETARIO, PSICÓLOGO o CONSULTANTE | Detalle del paquete. |
+| GET | `/appointments/referrals`, `/appointments/:id/referral-psychologists` | SECRETARIO | Remisiones por estado (`remitida`, `asignada`) y psicólogos elegibles para recibirlas. |
 
 El orden de rutas dinámicas importa al modificar controladores: declarar rutas específicas antes de `:id` para evitar que Nest las interprete como parámetro.
 
