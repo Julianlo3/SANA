@@ -1356,6 +1356,8 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO public.donation (
     don_wompi_transaction_id, don_reference, don_amount_in_cents,
+    don_percentage_fee_in_cents, don_fixed_fee_in_cents, don_iva_in_cents,
+    don_fee_in_cents, don_net_amount_in_cents,
     don_currency, don_status, don_payment_method_type,
     don_donor_email, don_donor_full_name, don_environment,
     don_wompi_created_at, don_created_at,
@@ -1376,40 +1378,64 @@ WITH meta AS (
             ORDER BY pd_effective_from DESC, pd_id DESC
             LIMIT 1
         ) AS terms_pd_id
+),
+base AS (
+    SELECT
+        i,
+        m.amounts[1 + ((i - 1) % array_length(m.amounts, 1))] AS amount_cents,
+        CASE
+            WHEN (i % 10) <= 6 THEN 'APPROVED'
+            WHEN (i % 10) = 7  THEN 'PENDING'
+            WHEN (i % 10) = 8  THEN 'DECLINED'
+            WHEN (i % 20) = 9  THEN 'VOIDED'
+            ELSE 'ERROR'
+        END AS status,
+        m.methods[1 + ((i - 1) % array_length(m.methods, 1))] AS method_type,
+        m.dnames[1 + ((i - 1) % array_length(m.dnames, 1))] || ' #' || i AS donor_name,
+        m.terms_pd_id,
+        d.dono_id
+    FROM generate_series(1, 120) AS i
+    CROSS JOIN meta m
+    JOIN public.donors d
+      ON lower(d.dono_email) = 'mob.don' || lpad((1 + ((i - 1) % 105))::text, 3, '0') || '@donmovil.sana.test'
+    WHERE NOT EXISTS (
+        SELECT 1 FROM public.donation dn
+        WHERE dn.don_wompi_transaction_id = 'seed-mob-wompi-' || lpad(i::text, 4, '0')
+    )
+),
+with_fees AS (
+    SELECT
+        b.*,
+        CASE WHEN b.status = 'APPROVED' THEN ((b.amount_cents / 100) * 265 + 5000) / 10000 * 100 ELSE 0::bigint END AS pct_fee,
+        CASE WHEN b.status = 'APPROVED' THEN 70000::bigint ELSE 0::bigint END AS fixed_fee,
+        CASE WHEN b.status = 'APPROVED' THEN LEAST(b.amount_cents, ((b.amount_cents / 100) * 31535 + 833500000) / 1000000 * 100) ELSE 0::bigint END AS total_fee
+    FROM base b
 )
 SELECT
-    'seed-mob-wompi-' || lpad(i::text, 4, '0'),
-    'SANA-MOB-DON-' || lpad(i::text, 4, '0'),
-    m.amounts[1 + ((i - 1) % array_length(m.amounts, 1))],
+    'seed-mob-wompi-' || lpad(w.i::text, 4, '0'),
+    'SANA-MOB-DON-' || lpad(w.i::text, 4, '0'),
+    w.amount_cents,
+    w.pct_fee,
+    w.fixed_fee,
+    w.total_fee - w.pct_fee - w.fixed_fee,
+    w.total_fee,
+    CASE WHEN w.status = 'APPROVED' THEN w.amount_cents - w.total_fee ELSE 0::bigint END,
     'COP',
-    CASE
-        WHEN (i % 10) <= 6 THEN 'APPROVED'
-        WHEN (i % 10) = 7  THEN 'PENDING'
-        WHEN (i % 10) = 8  THEN 'DECLINED'
-        WHEN (i % 20) = 9  THEN 'VOIDED'
-        ELSE 'ERROR'
-    END,
-    m.methods[1 + ((i - 1) % array_length(m.methods, 1))],
-    'mob.don' || lpad((1 + ((i - 1) % 105))::text, 3, '0') || '@donmovil.sana.test',
-    m.dnames[1 + ((i - 1) % array_length(m.dnames, 1))] || ' #' || i,
+    w.status,
+    w.method_type,
+    'mob.don' || lpad((1 + ((w.i - 1) % 105))::text, 3, '0') || '@donmovil.sana.test',
+    w.donor_name,
     'test',
-    pg_temp.mob_now() - ((i % 59) || ' days')::interval - ((i % 12) || ' hours')::interval,
-    pg_temp.mob_now() - ((i % 59) || ' days')::interval - ((i % 12) || ' hours')::interval,
-    m.terms_pd_id,
-    pg_temp.mob_now() - ((i % 59) || ' days')::interval - ((i % 12) || ' hours')::interval,
-    '186.80.40.' || (10 + (i % 200))::text,
-    d.dono_id,
+    pg_temp.mob_now() - ((w.i % 59) || ' days')::interval - ((w.i % 12) || ' hours')::interval,
+    pg_temp.mob_now() - ((w.i % 59) || ' days')::interval - ((w.i % 12) || ' hours')::interval,
+    w.terms_pd_id,
+    pg_temp.mob_now() - ((w.i % 59) || ' days')::interval - ((w.i % 12) || ' hours')::interval,
+    '186.80.40.' || (10 + (w.i % 200))::text,
+    w.dono_id,
     NULL,
-    'Donación de prueba paginación #' || i || ' para programas psicológicos.'
-FROM generate_series(1, 120) AS i
-CROSS JOIN meta m
-JOIN public.donors d
-  ON lower(d.dono_email) = 'mob.don' || lpad((1 + ((i - 1) % 105))::text, 3, '0') || '@donmovil.sana.test'
-WHERE NOT EXISTS (
-    SELECT 1 FROM public.donation dn
-    WHERE dn.don_wompi_transaction_id = 'seed-mob-wompi-' || lpad(i::text, 4, '0')
-)
-ORDER BY i
+    'Donación de prueba paginación #' || w.i || ' para programas psicológicos.'
+FROM with_fees w
+ORDER BY w.i
 ON CONFLICT DO NOTHING;
 
 -- =============================================================================

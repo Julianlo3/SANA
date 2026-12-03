@@ -25,6 +25,16 @@ export interface DonationThankYouEmailParams {
   donorFullName?: string | null;
   donorEmail?: string | null;
   amountInCents: number | string;
+  /** Estimated total Wompi fee + VAT in cents (optional). */
+  feeInCents?: number | string | null;
+  /** Estimated Wompi variable percentage fee (2.65%) in cents (optional). */
+  percentageFeeInCents?: number | string | null;
+  /** Estimated Wompi fixed fee ($700 COP) in cents (optional). */
+  fixedFeeInCents?: number | string | null;
+  /** Estimated VAT (19% on Wompi fee) in cents (optional). */
+  ivaInCents?: number | string | null;
+  /** Estimated net amount actually received by the foundation in cents (optional). */
+  netAmountInCents?: number | string | null;
   currency?: string | null;
   reference: string;
   wompiTransactionId?: string | null;
@@ -103,6 +113,28 @@ export function buildDonationThankYouEmail(
     params.amountInCents,
     params.currency,
   );
+  const hasFeeBreakdown =
+    params.feeInCents !== undefined &&
+    params.feeInCents !== null &&
+    params.netAmountInCents !== undefined &&
+    params.netAmountInCents !== null;
+  const formattedFee = hasFeeBreakdown
+    ? formatDonationAmount(params.feeInCents!, params.currency)
+    : null;
+  const formattedNetAmount = hasFeeBreakdown
+    ? formatDonationAmount(params.netAmountInCents!, params.currency)
+    : null;
+  const hasDetailedFeeComponents =
+    hasFeeBreakdown &&
+    params.percentageFeeInCents !== undefined &&
+    params.percentageFeeInCents !== null &&
+    params.fixedFeeInCents !== undefined &&
+    params.fixedFeeInCents !== null &&
+    params.ivaInCents !== undefined &&
+    params.ivaInCents !== null;
+  const feeBreakdownNote = hasDetailedFeeComponents
+    ? `2,65%: ${formatDonationAmount(params.percentageFeeInCents!, params.currency)} · Fija: ${formatDonationAmount(params.fixedFeeInCents!, params.currency)} · IVA 19%: ${formatDonationAmount(params.ivaInCents!, params.currency)}`
+    : null;
   const formattedDate = formatDonationDate(params.donatedAt);
   const paymentMethodLabel = formatPaymentMethod(params.paymentMethodType);
   const reference = params.reference.trim();
@@ -116,11 +148,27 @@ export function buildDonationThankYouEmail(
       label: 'Monto donado:',
       valueHtml: `<span style="font-size: 15px; font-weight: 800; color: #2E8C96;">${escapeHtml(formattedAmount)}</span>`,
     },
-    {
-      label: 'Referencia de pago:',
-      valueHtml: `<span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; color: #134176;">${escapeHtml(reference)}</span>`,
-    },
   ];
+
+  if (formattedFee && formattedNetAmount) {
+    detailRows.push(
+      {
+        label: 'Comisión Wompi + IVA (estimada):',
+        valueHtml: feeBreakdownNote
+          ? `<span style="color: #134176;">${escapeHtml(formattedFee)}</span><br><span style="font-size: 11px; color: #527392;">${escapeHtml(feeBreakdownNote)}</span>`
+          : `<span style="color: #134176;">${escapeHtml(formattedFee)}</span>`,
+      },
+      {
+        label: 'Valor real recibido por la fundación:',
+        valueHtml: `<span style="font-size: 15px; font-weight: 800; color: #134176;">${escapeHtml(formattedNetAmount)}</span>`,
+      },
+    );
+  }
+
+  detailRows.push({
+    label: 'Referencia de pago:',
+    valueHtml: `<span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 700; color: #134176;">${escapeHtml(reference)}</span>`,
+  });
 
   if (wompiTransactionId) {
     detailRows.push({
@@ -201,8 +249,18 @@ export function buildDonationThankYouEmail(
     '',
     'Resumen de tu donación:',
     `- Monto donado: ${formattedAmount}`,
-    `- Referencia de pago: ${reference}`,
   ];
+
+  if (formattedFee && formattedNetAmount) {
+    textLines.push(
+      feeBreakdownNote
+        ? `- Comisión Wompi + IVA (estimada): ${formattedFee} (${feeBreakdownNote})`
+        : `- Comisión Wompi + IVA (estimada): ${formattedFee}`,
+      `- Valor real recibido por la fundación: ${formattedNetAmount}`,
+    );
+  }
+
+  textLines.push(`- Referencia de pago: ${reference}`);
 
   if (wompiTransactionId) {
     textLines.push(`- ID de transacción Wompi: ${wompiTransactionId}`);

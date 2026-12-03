@@ -15,6 +15,11 @@ import { buildDonationThankYouEmail } from '../email/templates/index.js';
 import { Donation } from './entities/donation.entity.js';
 import type { CreateDonationCheckoutDto } from './dto/create-donation-checkout.dto.js';
 import type { WompiEvent, WompiTransaction } from './wompi-event.js';
+import {
+  calculateWompiFeeInCents,
+  zeroWompiFeeBreakdown,
+  type WompiFeeBreakdownInCents,
+} from './wompi-fee.util.js';
 
 export const CHECKOUT_STATUS = 'CHECKOUT';
 const CHECKOUT_TRANSACTION_PREFIX = 'checkout:';
@@ -25,6 +30,8 @@ export interface DonationCheckout {
   amountInCents: number;
   currency: typeof DONATION_CURRENCY;
   signature: string;
+  /** Estimated Wompi fee + VAT breakdown and net amount for this checkout. */
+  feeBreakdown: WompiFeeBreakdownInCents;
 }
 
 function generateDonationReference(): string {
@@ -84,12 +91,22 @@ export class DonationsService {
     const signature = createHash('sha256')
       .update(`${reference}${dto.amountInCents}${DONATION_CURRENCY}${integritySecret}`)
       .digest('hex');
+    const estimatedFeeBreakdown = calculateWompiFeeInCents(
+      dto.amountInCents,
+      DONATION_CURRENCY,
+    );
+    const pendingBreakdown = zeroWompiFeeBreakdown(dto.amountInCents);
 
     await this.donationRepository.save(
       this.donationRepository.create({
         donWompiTransactionId: `${CHECKOUT_TRANSACTION_PREFIX}${reference}`,
         donReference: reference,
-        donAmountInCents: String(dto.amountInCents),
+        donAmountInCents: pendingBreakdown.grossAmountInCents,
+        donPercentageFeeInCents: pendingBreakdown.percentageFeeInCents,
+        donFixedFeeInCents: pendingBreakdown.fixedFeeInCents,
+        donIvaInCents: pendingBreakdown.ivaInCents,
+        donFeeInCents: pendingBreakdown.totalFeeInCents,
+        donNetAmountInCents: pendingBreakdown.netAmountInCents,
         donCurrency: DONATION_CURRENCY,
         donStatus: CHECKOUT_STATUS,
         donDonorEmail: dto.donorEmail?.trim().toLowerCase() ?? null,
@@ -106,6 +123,7 @@ export class DonationsService {
       amountInCents: dto.amountInCents,
       currency: DONATION_CURRENCY,
       signature,
+      feeBreakdown: estimatedFeeBreakdown,
     };
   }
 
@@ -152,10 +170,19 @@ export class DonationsService {
       where: { donReference: transaction.reference, donStatus: CHECKOUT_STATUS },
     });
     const donation = checkout ?? this.donationRepository.create();
+    const feeBreakdown = calculateWompiFeeInCents(
+      transaction.amount_in_cents,
+      transaction.currency,
+    );
     Object.assign(donation, {
       donWompiTransactionId: transaction.id,
       donReference: transaction.reference,
-      donAmountInCents: String(transaction.amount_in_cents),
+      donAmountInCents: feeBreakdown.grossAmountInCents,
+      donPercentageFeeInCents: feeBreakdown.percentageFeeInCents,
+      donFixedFeeInCents: feeBreakdown.fixedFeeInCents,
+      donIvaInCents: feeBreakdown.ivaInCents,
+      donFeeInCents: feeBreakdown.totalFeeInCents,
+      donNetAmountInCents: feeBreakdown.netAmountInCents,
       donCurrency: transaction.currency,
       donStatus: transaction.status,
       donPaymentMethodType: transaction.payment_method_type ?? null,
@@ -193,6 +220,11 @@ export class DonationsService {
         donorFullName: donation.donDonorFullName,
         donorEmail: recipient,
         amountInCents: donation.donAmountInCents,
+        feeInCents: donation.donFeeInCents,
+        percentageFeeInCents: donation.donPercentageFeeInCents,
+        fixedFeeInCents: donation.donFixedFeeInCents,
+        ivaInCents: donation.donIvaInCents,
+        netAmountInCents: donation.donNetAmountInCents,
         currency: donation.donCurrency,
         reference: donation.donReference,
         wompiTransactionId: donation.donWompiTransactionId,

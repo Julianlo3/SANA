@@ -25,6 +25,35 @@ import type {
 export class ReportsRepository {
   constructor(private readonly dataSource: DataSource) { }
 
+  private compareAmountStrings(
+    currentRaw: string | undefined,
+    previousRaw: string | undefined,
+  ): {
+    currentAmountInCents: string;
+    previousAmountInCents: string;
+    differenceInCents: string;
+    percentage: number | null;
+  } {
+    const current = BigInt(currentRaw ?? '0');
+    const previous = BigInt(previousRaw ?? '0');
+    const difference = current - previous;
+    let percentage: number | null = null;
+    if (previous > 0n) {
+      percentage = Number(
+        ((Number(difference) / Number(previous)) * 100).toFixed(2),
+      );
+    } else if (current === 0n && previous === 0n) {
+      percentage = 0;
+    }
+
+    return {
+      currentAmountInCents: current.toString(),
+      previousAmountInCents: previous.toString(),
+      differenceInCents: difference.toString(),
+      percentage,
+    };
+  }
+
   private formatPeriod(range: ResolvedDateRange): ReportPeriodMetadata {
     return {
       startDate: range.startDate.toISOString(),
@@ -98,12 +127,25 @@ export class ReportsRepository {
     );
 
     const [donationsCurrent] = await this.dataSource.query<
-      Array<{ count: number; amount: string }>
+      Array<{
+        count: number;
+        amount: string;
+        fee_amount: string;
+        percentage_fee_amount: string;
+        fixed_fee_amount: string;
+        iva_amount: string;
+        net_amount: string;
+      }>
     >(
       `
       SELECT
         COUNT(*)::int AS count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS fee_amount,
+        COALESCE(SUM(don_percentage_fee_in_cents), 0)::text AS percentage_fee_amount,
+        COALESCE(SUM(don_fixed_fee_in_cents), 0)::text AS fixed_fee_amount,
+        COALESCE(SUM(don_iva_in_cents), 0)::text AS iva_amount,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS net_amount
       FROM donation
       WHERE don_status = 'APPROVED'
         AND don_created_at >= $1 AND don_created_at <= $2
@@ -112,12 +154,13 @@ export class ReportsRepository {
     );
 
     const [donationsPrevious] = await this.dataSource.query<
-      Array<{ count: number; amount: string }>
+      Array<{ count: number; amount: string; net_amount: string }>
     >(
       `
       SELECT
         COUNT(*)::int AS count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS net_amount
       FROM donation
       WHERE don_status = 'APPROVED'
         AND don_created_at >= $1 AND don_created_at <= $2
@@ -151,13 +194,17 @@ export class ReportsRepository {
         date: string;
         donations_count: number;
         donations_amount: string;
+        donations_fee: string;
+        donations_net_amount: string;
       }>
     >(
       `
       SELECT
         TO_CHAR(don_created_at, 'YYYY-MM-DD') AS date,
         COUNT(*)::int AS donations_count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS donations_amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS donations_amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS donations_fee,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS donations_net_amount
       FROM donation
       WHERE don_status = 'APPROVED'
         AND don_created_at >= $1 AND don_created_at <= $2
@@ -176,6 +223,8 @@ export class ReportsRepository {
         completedAppointmentsCount: number;
         donationsCount: number;
         donationsAmountInCents: string;
+        donationsFeeInCents: string;
+        donationsNetAmountInCents: string;
       }
     >();
 
@@ -186,6 +235,8 @@ export class ReportsRepository {
         completedAppointmentsCount: app.completed_count,
         donationsCount: 0,
         donationsAmountInCents: '0',
+        donationsFeeInCents: '0',
+        donationsNetAmountInCents: '0',
       });
     }
 
@@ -194,6 +245,8 @@ export class ReportsRepository {
       if (existing) {
         existing.donationsCount = don.donations_count;
         existing.donationsAmountInCents = don.donations_amount;
+        existing.donationsFeeInCents = don.donations_fee ?? '0';
+        existing.donationsNetAmountInCents = don.donations_net_amount ?? '0';
       } else {
         timelineMap.set(don.date, {
           date: don.date,
@@ -201,6 +254,8 @@ export class ReportsRepository {
           completedAppointmentsCount: 0,
           donationsCount: don.donations_count,
           donationsAmountInCents: don.donations_amount,
+          donationsFeeInCents: don.donations_fee ?? '0',
+          donationsNetAmountInCents: don.donations_net_amount ?? '0',
         });
       }
     }
@@ -209,20 +264,14 @@ export class ReportsRepository {
       a.date.localeCompare(b.date),
     );
 
-    const currentDonationAmount = BigInt(donationsCurrent?.amount ?? '0');
-    const previousDonationAmount = BigInt(donationsPrevious?.amount ?? '0');
-    const diffDonationAmount = currentDonationAmount - previousDonationAmount;
-    let donationAmountPercentage: number | null = null;
-    if (previousDonationAmount > 0n) {
-      donationAmountPercentage = Number(
-        (
-          (Number(diffDonationAmount) / Number(previousDonationAmount)) *
-          100
-        ).toFixed(2),
-      );
-    } else if (currentDonationAmount === 0n && previousDonationAmount === 0n) {
-      donationAmountPercentage = 0;
-    }
+    const amountComparison = this.compareAmountStrings(
+      donationsCurrent?.amount,
+      donationsPrevious?.amount,
+    );
+    const netAmountComparison = this.compareAmountStrings(
+      donationsCurrent?.net_amount,
+      donationsPrevious?.net_amount,
+    );
 
     return {
       period,
@@ -248,17 +297,18 @@ export class ReportsRepository {
       donations: {
         confirmedDonationsCount: donationsCurrent?.count ?? 0,
         totalAmountInCents: donationsCurrent?.amount ?? '0',
+        totalFeeInCents: donationsCurrent?.fee_amount ?? '0',
+        totalPercentageFeeInCents: donationsCurrent?.percentage_fee_amount ?? '0',
+        totalFixedFeeInCents: donationsCurrent?.fixed_fee_amount ?? '0',
+        totalIvaInCents: donationsCurrent?.iva_amount ?? '0',
+        totalNetAmountInCents: donationsCurrent?.net_amount ?? '0',
         currency: 'COP',
         countComparison: compareMetrics(
           donationsCurrent?.count ?? 0,
           donationsPrevious?.count ?? 0,
         ),
-        amountComparison: {
-          currentAmountInCents: donationsCurrent?.amount ?? '0',
-          previousAmountInCents: donationsPrevious?.amount ?? '0',
-          differenceInCents: diffDonationAmount.toString(),
-          percentage: donationAmountPercentage,
-        },
+        amountComparison,
+        netAmountComparison,
       },
       timeline,
     };
@@ -820,6 +870,11 @@ export class ReportsRepository {
         total_transactions: number;
         confirmed_count: number;
         confirmed_amount: string;
+        confirmed_fee: string;
+        confirmed_percentage_fee: string;
+        confirmed_fixed_fee: string;
+        confirmed_iva: string;
+        confirmed_net_amount: string;
         pending_count: number;
         pending_amount: string;
         declined_count: number;
@@ -831,6 +886,11 @@ export class ReportsRepository {
         COUNT(*)::int AS total_transactions,
         COUNT(*) FILTER (WHERE don_status = 'APPROVED')::int AS confirmed_count,
         COALESCE(SUM(don_amount_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_amount,
+        COALESCE(SUM(don_fee_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_fee,
+        COALESCE(SUM(don_percentage_fee_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_percentage_fee,
+        COALESCE(SUM(don_fixed_fee_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_fixed_fee,
+        COALESCE(SUM(don_iva_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_iva,
+        COALESCE(SUM(don_net_amount_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_net_amount,
         COUNT(*) FILTER (WHERE don_status = 'PENDING')::int AS pending_count,
         COALESCE(SUM(don_amount_in_cents) FILTER (WHERE don_status = 'PENDING'), 0)::text AS pending_amount,
         COUNT(*) FILTER (WHERE don_status IN ('DECLINED', 'VOIDED', 'ERROR'))::int AS declined_count,
@@ -845,19 +905,32 @@ export class ReportsRepository {
     const totalTransactions = summaryRow?.total_transactions ?? 0;
     const confirmedCount = summaryRow?.confirmed_count ?? 0;
     const confirmedAmount = BigInt(summaryRow?.confirmed_amount ?? '0');
+    const confirmedNetAmount = BigInt(summaryRow?.confirmed_net_amount ?? '0');
     const averageConfirmedAmountInCents =
       confirmedCount > 0
         ? (confirmedAmount / BigInt(confirmedCount)).toString()
         : '0';
+    const averageConfirmedNetAmountInCents =
+      confirmedCount > 0
+        ? (confirmedNetAmount / BigInt(confirmedCount)).toString()
+        : '0';
 
     const byStatusRows = await this.dataSource.query<
-      Array<{ status: string; count: number; amount: string }>
+      Array<{
+        status: string;
+        count: number;
+        amount: string;
+        fee_amount: string;
+        net_amount: string;
+      }>
     >(
       `
       SELECT
         don_status AS status,
         COUNT(*)::int AS count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS fee_amount,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS net_amount
       FROM donation
       WHERE don_created_at >= $1 AND don_created_at <= $2
       ${whereExtra}
@@ -871,6 +944,8 @@ export class ReportsRepository {
       status: r.status,
       count: r.count,
       amountInCents: r.amount,
+      feeInCents: r.fee_amount ?? '0',
+      netAmountInCents: r.net_amount ?? '0',
       percentage:
         totalTransactions > 0
           ? Number(((r.count / totalTransactions) * 100).toFixed(2))
@@ -883,6 +958,8 @@ export class ReportsRepository {
         count: number;
         confirmed_count: number;
         confirmed_amount: string;
+        confirmed_fee: string;
+        confirmed_net_amount: string;
       }>
     >(
       `
@@ -890,7 +967,9 @@ export class ReportsRepository {
         COALESCE(don_payment_method_type, 'Sin especificar') AS payment_method,
         COUNT(*)::int AS count,
         COUNT(*) FILTER (WHERE don_status = 'APPROVED')::int AS confirmed_count,
-        COALESCE(SUM(don_amount_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_amount
+        COALESCE(SUM(don_amount_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_amount,
+        COALESCE(SUM(don_fee_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_fee,
+        COALESCE(SUM(don_net_amount_in_cents) FILTER (WHERE don_status = 'APPROVED'), 0)::text AS confirmed_net_amount
       FROM donation
       WHERE don_created_at >= $1 AND don_created_at <= $2
       ${whereExtra}
@@ -905,6 +984,8 @@ export class ReportsRepository {
       count: r.count,
       confirmedCount: r.confirmed_count,
       confirmedAmountInCents: r.confirmed_amount,
+      confirmedFeeInCents: r.confirmed_fee ?? '0',
+      confirmedNetAmountInCents: r.confirmed_net_amount ?? '0',
       percentage:
         totalTransactions > 0
           ? Number(((r.count / totalTransactions) * 100).toFixed(2))
@@ -917,6 +998,11 @@ export class ReportsRepository {
         don_wompi_transaction_id: string;
         don_reference: string;
         don_amount_in_cents: string;
+        don_percentage_fee_in_cents: string;
+        don_fixed_fee_in_cents: string;
+        don_iva_in_cents: string;
+        don_fee_in_cents: string;
+        don_net_amount_in_cents: string;
         don_currency: string;
         don_status: string;
         don_payment_method_type: string | null;
@@ -931,6 +1017,11 @@ export class ReportsRepository {
         don_wompi_transaction_id,
         don_reference,
         don_amount_in_cents::text,
+        don_percentage_fee_in_cents::text,
+        don_fixed_fee_in_cents::text,
+        don_iva_in_cents::text,
+        don_fee_in_cents::text,
+        don_net_amount_in_cents::text,
         don_currency,
         don_status,
         don_payment_method_type,
@@ -951,6 +1042,11 @@ export class ReportsRepository {
       wompiTransactionId: r.don_wompi_transaction_id,
       reference: r.don_reference,
       amountInCents: r.don_amount_in_cents,
+      percentageFeeInCents: r.don_percentage_fee_in_cents ?? '0',
+      fixedFeeInCents: r.don_fixed_fee_in_cents ?? '0',
+      ivaInCents: r.don_iva_in_cents ?? '0',
+      feeInCents: r.don_fee_in_cents ?? '0',
+      netAmountInCents: r.don_net_amount_in_cents ?? '0',
       currency: r.don_currency,
       status: r.don_status,
       paymentMethodType: r.don_payment_method_type,
@@ -965,11 +1061,18 @@ export class ReportsRepository {
         totalTransactions,
         confirmedCount,
         confirmedAmountInCents: confirmedAmount.toString(),
+        confirmedFeeInCents: summaryRow?.confirmed_fee ?? '0',
+        confirmedPercentageFeeInCents:
+          summaryRow?.confirmed_percentage_fee ?? '0',
+        confirmedFixedFeeInCents: summaryRow?.confirmed_fixed_fee ?? '0',
+        confirmedIvaInCents: summaryRow?.confirmed_iva ?? '0',
+        confirmedNetAmountInCents: confirmedNetAmount.toString(),
         pendingCount: summaryRow?.pending_count ?? 0,
         pendingAmountInCents: summaryRow?.pending_amount ?? '0',
         declinedCount: summaryRow?.declined_count ?? 0,
         declinedAmountInCents: summaryRow?.declined_amount ?? '0',
         averageConfirmedAmountInCents,
+        averageConfirmedNetAmountInCents,
         currency: 'COP',
       },
       byStatus,
@@ -1001,18 +1104,34 @@ export class ReportsRepository {
       Array<{
         confirmed_count: number;
         total_amount: string;
+        total_fee: string;
+        total_percentage_fee: string;
+        total_fixed_fee: string;
+        total_iva: string;
+        total_net_amount: string;
         average_amount: string;
+        average_net_amount: string;
         highest_amount: string | null;
         lowest_amount: string | null;
+        highest_net_amount: string | null;
+        lowest_net_amount: string | null;
       }>
     >(
       `
       SELECT
         COUNT(*)::int AS confirmed_count,
         COALESCE(SUM(don_amount_in_cents), 0)::text AS total_amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS total_fee,
+        COALESCE(SUM(don_percentage_fee_in_cents), 0)::text AS total_percentage_fee,
+        COALESCE(SUM(don_fixed_fee_in_cents), 0)::text AS total_fixed_fee,
+        COALESCE(SUM(don_iva_in_cents), 0)::text AS total_iva,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS total_net_amount,
         COALESCE(AVG(don_amount_in_cents)::bigint, 0)::text AS average_amount,
+        COALESCE(AVG(don_net_amount_in_cents)::bigint, 0)::text AS average_net_amount,
         MAX(don_amount_in_cents)::text AS highest_amount,
-        MIN(don_amount_in_cents)::text AS lowest_amount
+        MIN(don_amount_in_cents)::text AS lowest_amount,
+        MAX(don_net_amount_in_cents)::text AS highest_net_amount,
+        MIN(don_net_amount_in_cents)::text AS lowest_net_amount
       FROM donation
       WHERE don_created_at >= $1 AND don_created_at <= $2
       ${whereExtra}
@@ -1029,12 +1148,16 @@ export class ReportsRepository {
       Array<{
         confirmed_count: number;
         total_amount: string;
+        total_fee: string;
+        total_net_amount: string;
       }>
     >(
       `
       SELECT
         COUNT(*)::int AS confirmed_count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS total_amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS total_amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS total_fee,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS total_net_amount
       FROM donation
       WHERE don_created_at >= $1 AND don_created_at <= $2
       ${whereExtra}
@@ -1043,25 +1166,23 @@ export class ReportsRepository {
     );
 
     const confirmedCount = currentSummary?.confirmed_count ?? 0;
-    const totalAmount = BigInt(currentSummary?.total_amount ?? '0');
     const prevConfirmedCount = prevSummary?.confirmed_count ?? 0;
-    const prevTotalAmount = BigInt(prevSummary?.total_amount ?? '0');
-
-    const diffAmount = totalAmount - prevTotalAmount;
-    let percentageVariation: number | null = null;
-    if (prevTotalAmount > 0n) {
-      percentageVariation = Number(
-        ((Number(diffAmount) / Number(prevTotalAmount)) * 100).toFixed(2),
-      );
-    } else if (totalAmount === 0n && prevTotalAmount === 0n) {
-      percentageVariation = 0;
-    }
+    const grossComparison = this.compareAmountStrings(
+      currentSummary?.total_amount,
+      prevSummary?.total_amount,
+    );
+    const netComparison = this.compareAmountStrings(
+      currentSummary?.total_net_amount,
+      prevSummary?.total_net_amount,
+    );
 
     const valueRangeRows = await this.dataSource.query<
       Array<{
         range_label: string;
         count: number;
         total_amount: string;
+        total_fee: string;
+        total_net_amount: string;
       }>
     >(
       `
@@ -1074,7 +1195,9 @@ export class ReportsRepository {
           ELSE 'Más de $500.000'
         END AS range_label,
         COUNT(*)::int AS count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS total_amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS total_amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS total_fee,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS total_net_amount
       FROM donation
       WHERE don_created_at >= $1 AND don_created_at <= $2
       ${whereExtra}
@@ -1088,6 +1211,8 @@ export class ReportsRepository {
       rangeLabel: r.range_label,
       count: r.count,
       totalAmountInCents: r.total_amount,
+      totalFeeInCents: r.total_fee ?? '0',
+      totalNetAmountInCents: r.total_net_amount ?? '0',
       percentageOfTotal:
         confirmedCount > 0
           ? Number(((r.count / confirmedCount) * 100).toFixed(2))
@@ -1099,13 +1224,17 @@ export class ReportsRepository {
         date: string;
         count: number;
         amount: string;
+        fee_amount: string;
+        net_amount: string;
       }>
     >(
       `
       SELECT
         TO_CHAR(don_created_at, 'YYYY-MM-DD') AS date,
         COUNT(*)::int AS count,
-        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount
+        COALESCE(SUM(don_amount_in_cents), 0)::text AS amount,
+        COALESCE(SUM(don_fee_in_cents), 0)::text AS fee_amount,
+        COALESCE(SUM(don_net_amount_in_cents), 0)::text AS net_amount
       FROM donation
       WHERE don_created_at >= $1 AND don_created_at <= $2
       ${whereExtra}
@@ -1119,23 +1248,39 @@ export class ReportsRepository {
       date: r.date,
       count: r.count,
       amountInCents: r.amount,
+      feeInCents: r.fee_amount ?? '0',
+      netAmountInCents: r.net_amount ?? '0',
     }));
 
     return {
       period,
       summary: {
         confirmedCount,
-        totalAmountInCents: totalAmount.toString(),
+        totalAmountInCents: grossComparison.currentAmountInCents,
+        totalFeeInCents: currentSummary?.total_fee ?? '0',
+        totalPercentageFeeInCents: currentSummary?.total_percentage_fee ?? '0',
+        totalFixedFeeInCents: currentSummary?.total_fixed_fee ?? '0',
+        totalIvaInCents: currentSummary?.total_iva ?? '0',
+        totalNetAmountInCents: netComparison.currentAmountInCents,
         averageAmountInCents: currentSummary?.average_amount ?? '0',
+        averageNetAmountInCents: currentSummary?.average_net_amount ?? '0',
         highestAmountInCents: currentSummary?.highest_amount ?? null,
         lowestAmountInCents: currentSummary?.lowest_amount ?? null,
+        highestNetAmountInCents: currentSummary?.highest_net_amount ?? null,
+        lowestNetAmountInCents: currentSummary?.lowest_net_amount ?? null,
         currency: 'COP',
       },
       comparisonWithPrevious: {
-        currentAmountInCents: totalAmount.toString(),
-        previousAmountInCents: prevTotalAmount.toString(),
-        differenceInCents: diffAmount.toString(),
-        percentageVariation,
+        currentAmountInCents: grossComparison.currentAmountInCents,
+        previousAmountInCents: grossComparison.previousAmountInCents,
+        differenceInCents: grossComparison.differenceInCents,
+        percentageVariation: grossComparison.percentage,
+        currentFeeInCents: currentSummary?.total_fee ?? '0',
+        previousFeeInCents: prevSummary?.total_fee ?? '0',
+        currentNetAmountInCents: netComparison.currentAmountInCents,
+        previousNetAmountInCents: netComparison.previousAmountInCents,
+        netDifferenceInCents: netComparison.differenceInCents,
+        netPercentageVariation: netComparison.percentage,
         countComparison: compareMetrics(confirmedCount, prevConfirmedCount),
       },
       valueRanges,
