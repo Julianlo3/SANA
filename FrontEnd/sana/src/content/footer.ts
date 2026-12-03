@@ -3,7 +3,6 @@ import { GENERAL_NOTICE, LEGAL_CONTACT, LEGAL_LINKS } from "./legal";
 
 /**
  * Public footer content.
- * The foundation's business hours still require confirmation.
  */
 
 export const FOOTER_CONTENT = {
@@ -43,9 +42,30 @@ export const FOOTER_CONTENT = {
     ],
   },
 
-  schedule: {
-    title: "Horario de atención",
-    description: "Horario pendiente de confirmar con la fundación.",
+  credits: {
+    title: "Desarrollado por",
+    people: [
+      {
+        name: "Andrés Sandino",
+        role: "Gestión del proyecto y frontend",
+        linkedin: "https://www.linkedin.com/in/andres-sandino/",
+      },
+      {
+        name: "Brian Rey",
+        role: "Backend y seguridad",
+        linkedin: "https://www.linkedin.com/in/braian-rey-castillo-2a1b65350/",
+      },
+      {
+        name: "Julián Rojas",
+        role: "Backend y QA",
+        linkedin: "https://www.linkedin.com/in/julian-rojas-lopez/",
+      },
+      {
+        name: "Liseth Rivera",
+        role: "Frontend",
+        linkedin: "https://www.linkedin.com/in/liseth-dayana-rivera-granada-181761263/",
+      },
+    ],
   },
 
   legalLinks: [LEGAL_LINKS.privacyPolicy, LEGAL_LINKS.terms],
