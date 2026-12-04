@@ -8,7 +8,8 @@ export type PolicyType =
   | "privacy_policy"
   | "terms_of_use"
   | "account_terms"
-  | "donation_terms";
+  | "donation_terms"
+  | "clinical_note_terms";
 
 /** Respuesta de GET /policy/:type. */
 export type PolicyDocument = {

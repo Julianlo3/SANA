@@ -9,6 +9,7 @@ import LoadingStatus from "@/components/feedback/loading-status";
 import Button from "@/components/ui/button";
 import ReferAppointmentModal from "@/features/appointments/components/refer-appointment-modal";
 import { formatDateTime } from "@/features/appointments/lib/appointment-format";
+import DataPolicyConsent from "@/features/consultation-requests/components/data-policy-consent";
 import {
   MAX_CARE_PACKAGE_SESSIONS,
   MIN_CARE_PACKAGE_SESSIONS,
@@ -242,21 +243,13 @@ export default function RecordCarePage() {
                 )}
               </label>
 
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={care.termsAccepted}
-                  disabled={care.isSaving}
-                  onChange={(event) =>
-                    care.setTermsAccepted(event.target.checked)
-                  }
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
-                />
-                <span className="text-sm text-text">
-                  Acepto los términos y condiciones para registrar notas
-                  clínicas.
-                </span>
-              </label>
+              <DataPolicyConsent
+                checked={care.termsAccepted}
+                onChange={care.setTermsAccepted}
+                policyType="clinical_note_terms"
+                showPolicyLink={false}
+                disabled={care.isSaving}
+              />
             </>
           )}
 

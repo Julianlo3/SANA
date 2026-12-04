@@ -22,14 +22,14 @@ export const REQUEST_CONTENT = {
       },
     },
     confidentialityNote:
-      "La Fundación Dejando Huellas Felices garantiza la confidencialidad de todos los datos proporcionados.",
+      "La Fundación Dejando Huellas Felices trata tus datos de forma confidencial, según su Política de Tratamiento de Datos Personales.",
   },
 
   selfForm: {
     eyebrow: "Atención individual",
     title: "Solicitar cita",
     description:
-      "Completa la siguiente información para iniciar tu proceso. Garantizamos total confidencialidad.",
+      "Completa la siguiente información para iniciar tu proceso. Tratamos tus datos de forma confidencial.",
     sections: {
       personal: "Datos personales",
       contact: "Contacto",
@@ -54,10 +54,10 @@ export const REQUEST_CONTENT = {
     eyebrow: "Solicitud para menores",
     title: "Nueva consulta",
     description:
-      "Estás iniciando el proceso para solicitar una cita psicológica para un menor de edad. Como tutor legal, necesitamos validar tu identidad antes de continuar.",
+      "Estás iniciando el proceso para solicitar una cita psicológica para un menor de edad. Como madre, padre o familiar a cargo, necesitamos validar tu identidad antes de continuar.",
     steps: ["Identificación", "Detalle y autorización"],
     sections: {
-      guardian: "Datos del tutor legal",
+      guardian: "Datos del acudiente",
       minor: "Datos del menor",
       detail: "Detalle y autorización",
     },
@@ -86,7 +86,7 @@ export const REQUEST_CONTENT = {
     confirmedTitle: "¡Tu cita quedó confirmada!",
     confirmedDescriptionPrefix: "Te esperamos el",
     confirmedDescriptionSuffix:
-      ". Te enviaremos los detalles por correo y WhatsApp.",
+      "Te enviaremos la confirmación a tu correo electrónico.",
     referenceLabel: "Número de solicitud",
     referenceHint: "Guarda este número para futuras referencias.",
     backHome: "Volver al inicio",

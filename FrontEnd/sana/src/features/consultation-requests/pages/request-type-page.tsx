@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShieldCheck, User, Users } from "lucide-react";
+import LegalLinksText from "@/components/legal/legal-links-text";
 import PublicHeader from "@/components/navigation/public-header";
 import PublicFooter from "@/components/navigation/public-footer";
 import { REQUEST_CONTENT } from "@/content/consultation-request";
@@ -69,7 +70,9 @@ export default function RequestTypePage() {
 
           <p className="mx-auto mt-12 flex max-w-md items-start gap-2 text-center text-xs leading-relaxed text-text-subtle">
             <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden />
-            {typeSelection.confidentialityNote}
+            <span>
+              <LegalLinksText text={typeSelection.confidentialityNote} />
+            </span>
           </p>
         </div>
       </main>

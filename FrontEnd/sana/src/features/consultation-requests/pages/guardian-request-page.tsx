@@ -12,7 +12,10 @@ import Button from "@/components/ui/button";
 import { REQUEST_CONTENT } from "@/content/consultation-request";
 import { keepDigits } from "@/lib/format/text";
 import EmergencyNotice from "@/components/legal/emergency-notice";
-import { GUARDIAN_DATA_TREATMENT_CONSENT } from "@/content/legal";
+import {
+  GUARDIAN_DATA_TREATMENT_CONSENT,
+  GUARDIAN_REQUEST_NOTICE,
+} from "@/content/legal";
 import AppointmentModeField from "../components/appointment-mode-field";
 import ConfirmedField from "../components/confirmed-field";
 import ConsultationReasonField from "../components/consultation-reason-field";
@@ -594,10 +597,10 @@ export default function GuardianRequestPage() {
                 />
 
                 <p className="rounded-xl bg-primary-soft/40 p-4 text-sm text-text-muted">
-                  Si eliges un horario disponible, te contactaremos para
-                  confirmar la cita. Si no hay horarios, la solicitud del menor
-                  quedará pendiente y secretaría coordinará contigo una fecha y
-                  hora.
+                  Si eliges un horario, la cita del menor queda confirmada al
+                  enviar la solicitud. Si no hay horarios, la solicitud del
+                  menor quedará pendiente y secretaría coordinará contigo una
+                  fecha y hora.
                 </p>
               </fieldset>
 
@@ -615,6 +618,11 @@ export default function GuardianRequestPage() {
               />
 
               <div className="space-y-3">
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-text-muted">
+                  <ShieldCheck size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+                  {GUARDIAN_REQUEST_NOTICE}
+                </p>
+
                 <DataPolicyConsent
                   checked={values.hasAcceptedGuardianDataPolicy}
                   onChange={toggleGuardianDataPolicy}

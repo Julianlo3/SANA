@@ -2,9 +2,9 @@
 
 **Fundación Dejando Huellas Felices**
 
-**Código:** FDHF-WEB-CP-01 · **Versión:** 1.0
+**Código:** FDHF-WEB-CP-01 · **Versión:** 1.1
 
-SANA ya pide al personal aceptar dos textos, que hoy son borradores genéricos. Estos son los textos definitivos que reemplazan esas versiones en `policy_documents`.
+SANA pide a los psicólogos aceptar estos dos textos, que se guardan en `policy_documents`.
 
 ## 1. Compromiso de uso y disponibilidad (`schedule_terms`)
 
@@ -29,4 +29,4 @@ SANA ya pide al personal aceptar dos textos, que hoy son borradores genéricos. 
 
 **Dónde va:** en el formulario de registro de atención, antes de guardar la nota.
 
-> ☐ Confirmo que esta nota corresponde a una atención que realicé, que incluye solo información pertinente para la continuidad del proceso y que la mantendré bajo reserva, conforme al secreto profesional de la Ley 1090 de 2006. Entiendo que la creación y la consulta de esta nota quedan registradas con fines de seguridad y auditoría, y que la nota hace parte de la historia clínica de la persona atendida.
+> ☐ Confirmo que esta nota corresponde a una atención que realicé, que incluye solo información pertinente para la continuidad del proceso y que la mantendré bajo reserva, conforme al secreto profesional de la Ley 1090 de 2006. Entiendo que la creación de esta nota queda registrada con fines de seguridad y auditoría, y que la nota hace parte de la historia clínica de la persona atendida.

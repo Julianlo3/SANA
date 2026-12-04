@@ -60,7 +60,7 @@ declare global {
  */
 export default function DonationForm() {
   const [amountCOP, setAmountCOP] = useState<number>(20000);
-  const [coverFee, setCoverFee] = useState<boolean>(true);
+  const [coverFee, setCoverFee] = useState<boolean>(false);
   const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
   const [termsError, setTermsError] = useState<string | undefined>(undefined);
 
@@ -187,7 +187,7 @@ export default function DonationForm() {
     setResult(null);
     setErrorMessage(null);
     setAmountCOP(20000);
-    setCoverFee(true);
+    setCoverFee(false);
     setTermsAccepted(false);
     setTermsError(undefined);
   };

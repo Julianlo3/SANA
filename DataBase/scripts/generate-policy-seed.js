@@ -24,6 +24,14 @@ const RELEASES = [
       clinical_note_terms: '2.0',
     },
   },
+  {
+    folder: 'v2',
+    versions: {
+      privacy_policy: '2.0',
+      terms_of_use: '2.0',
+      clinical_note_terms: '2.1',
+    },
+  },
 ];
 
 const byName = (a, b) => a.localeCompare(b);
@@ -63,8 +71,8 @@ function validate(release, texts) {
 
 function buildInsert(type, version, text) {
   return [
-    'INSERT INTO public.policy_documents (pd_type, pd_version, pd_content)',
-    `VALUES ('${type}', '${version}', ${DOLLAR_TAG}${text}${DOLLAR_TAG})`,
+    'INSERT INTO public.policy_documents (pd_type, pd_version, pd_content, pd_effective_from)',
+    `VALUES ('${type}', '${version}', ${DOLLAR_TAG}${text}${DOLLAR_TAG}, clock_timestamp())`,
     'ON CONFLICT (pd_type, pd_version) DO NOTHING;',
   ].join('\n');
 }
