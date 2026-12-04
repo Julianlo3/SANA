@@ -3,8 +3,14 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import {
+  FIELD_AAD,
+  personVulnerabilitiesAad,
+} from '../crypto/crypto.constants.js';
+import { CryptoService } from '../crypto/crypto.service.js';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
 import {
   AVAILABILITY_EXISTS_ERROR,
@@ -184,7 +190,33 @@ export interface PsychologistHistoryRow {
  */
 @Injectable()
 export class AppointmentsRepository {
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly crypto?: CryptoService,
+  ) { }
+
+  private decryptAppointmentRow(row: AppointmentRow): AppointmentRow {
+    if (!this.crypto) return row;
+    return {
+      ...row,
+      appReason: this.crypto.decryptNullable(
+        row.appReason,
+        FIELD_AAD.APPOINTMENT_REASON,
+      ),
+      appDiscardReason: this.crypto.decryptNullable(
+        row.appDiscardReason,
+        FIELD_AAD.APPOINTMENT_DISCARD_REASON,
+      ),
+      ...(row.referralReason !== undefined
+        ? {
+            referralReason: this.crypto.decryptNullable(
+              row.referralReason,
+              FIELD_AAD.APPOINTMENT_REFERRAL_REASON,
+            ),
+          }
+        : {}),
+    };
+  }
 
   /**
    * finds all appointments with optional state filter (for secretary - excludes appReason)
@@ -199,7 +231,7 @@ export class AppointmentsRepository {
       whereClause = `WHERE a.app_state = $${params.length}`;
     }
 
-    return this.dataSource.query<AppointmentRow[]>(
+    const rows = await this.dataSource.query<AppointmentRow[]>(
       `SELECT
           a.app_id                                   AS "appId",
           a.app_state                                AS "appState",
@@ -250,6 +282,7 @@ export class AppointmentsRepository {
         ORDER BY a.app_created_at DESC`,
       params,
     );
+    return rows.map((row) => this.decryptAppointmentRow(row));
   }
 
   /**
@@ -345,7 +378,7 @@ export class AppointmentsRepository {
         WHERE a.app_id = $1`,
       [appId],
     );
-    return rows[0] ?? null;
+    return rows[0] ? this.decryptAppointmentRow(rows[0]) : null;
   }
 
   /**
@@ -404,7 +437,7 @@ export class AppointmentsRepository {
         WHERE a.app_id = $1`,
       [appId],
     );
-    return rows[0] ?? null;
+    return rows[0] ? this.decryptAppointmentRow(rows[0]) : null;
   }
 
   /**
@@ -421,7 +454,7 @@ export class AppointmentsRepository {
       whereClause += ` AND a.app_state = $${params.length}`;
     }
 
-    return this.dataSource.query<AppointmentRow[]>(
+    const rows = await this.dataSource.query<AppointmentRow[]>(
       `SELECT
           a.app_id                                   AS "appId",
           a.app_state                                AS "appState",
@@ -472,6 +505,7 @@ export class AppointmentsRepository {
         ORDER BY a.app_date ASC`,
       params,
     );
+    return rows.map((row) => this.decryptAppointmentRow(row));
   }
 
   /**
@@ -921,12 +955,18 @@ export class AppointmentsRepository {
         )
         : await this.upsertRequester(params.requester, manager);
       if (params.requester.vulnerabilities !== undefined) {
+        const storedVulnerabilities = this.crypto
+          ? this.crypto.encryptArray(
+              params.requester.vulnerabilities,
+              personVulnerabilitiesAad(requesterId),
+            )
+          : params.requester.vulnerabilities;
         await manager.query(
           `UPDATE person
-           SET per_vulnerabilities = $2::varchar(75)[],
+           SET per_vulnerabilities = $2::text[],
                per_update_date = now()
            WHERE per_id = $1`,
-          [requesterId, params.requester.vulnerabilities],
+          [requesterId, storedVulnerabilities],
         );
       }
       let patientPersonId: number | null = requesterId;
@@ -1534,13 +1574,17 @@ export class AppointmentsRepository {
          VALUES ($1, $2, $3, 'pendiente', $4, $5, now())
          RETURNING app_id`;
 
+    const storedAppReason = this.crypto
+      ? this.crypto.encryptNullable(params.appReason, FIELD_AAD.APPOINTMENT_REASON)
+      : params.appReason;
+
     const queryParams = isAssigned
       ? [
         params.requesterId,
         params.patientPersonId,
         params.patientDependentId,
         params.appType,
-        params.appReason,
+        storedAppReason,
         params.slot!.psyId,
         params.slot!.appDate,
         params.slot!.duration,
@@ -1550,7 +1594,7 @@ export class AppointmentsRepository {
         params.patientPersonId,
         params.patientDependentId,
         params.appType,
-        params.appReason,
+        storedAppReason,
       ];
 
     const result = await executor.query<{ app_id: number }[]>(query, queryParams);
@@ -1722,12 +1766,15 @@ export class AppointmentsRepository {
    * @returns void
    */
   async discard(appId: number, reason: string): Promise<void> {
+    const storedReason = this.crypto
+      ? this.crypto.encrypt(reason, FIELD_AAD.APPOINTMENT_DISCARD_REASON)
+      : reason;
     await this.dataSource.transaction(async (manager) => {
       const result = await manager.query(
         `UPDATE appointments
          SET app_state = 'descartada', app_discard_reason = $1
         WHERE app_id = $2 AND app_state IN('pendiente', 'remitida', 'asignada')`,
-        [reason, appId],
+        [storedReason, appId],
       );
       if (result?.rowCount === 0) throw new Error('APPOINTMENT_NOT_DISCARDABLE');
 
@@ -1982,7 +2029,7 @@ export class AppointmentsRepository {
   async findPendingReferrals(
     state: 'remitida' | 'asignada' = 'remitida',
   ): Promise<AppointmentRow[]> {
-    return this.dataSource.query<AppointmentRow[]>(
+    const rows = await this.dataSource.query<AppointmentRow[]>(
       `SELECT
     a.app_id                                   AS "appId",
       a.app_state                                AS "appState",
@@ -2034,6 +2081,7 @@ export class AppointmentsRepository {
         ORDER BY a.app_created_at ASC`,
       [state],
     );
+    return rows.map((row) => this.decryptAppointmentRow(row));
   }
 
   /**
@@ -2141,13 +2189,38 @@ export class AppointmentsRepository {
         throw new Error('REFERRAL_LOOP_DETECTED');
       }
 
+      const storedReferralReasonForSource = this.crypto
+        ? this.crypto.encryptNullable(
+            params.reason,
+            FIELD_AAD.APPOINTMENT_REFERRAL_REASON,
+          )
+        : params.reason;
+      const storedReferralReasonForChild = this.crypto
+        ? this.crypto.encryptNullable(
+            params.reason,
+            FIELD_AAD.APPOINTMENT_REFERRAL_REASON,
+          )
+        : params.reason;
+      const plainSourceReason = this.crypto
+        ? this.crypto.decryptNullable(
+            source.app_reason,
+            FIELD_AAD.APPOINTMENT_REASON,
+          )
+        : source.app_reason;
+      const storedChildAppReason = this.crypto
+        ? this.crypto.encryptNullable(
+            plainSourceReason,
+            FIELD_AAD.APPOINTMENT_REASON,
+          )
+        : source.app_reason;
+
       await manager.query(
         `UPDATE appointments
          SET app_state = 'realizada',
       app_referred_to_psy_id = $1,
       app_referral_reason = $2
          WHERE app_id = $3`,
-        [params.targetPsychologistId, params.reason, params.sourceAppId],
+        [params.targetPsychologistId, storedReferralReasonForSource, params.sourceAppId],
       );
 
       const created = await manager.query<{ app_id: number }[]>(
@@ -2175,9 +2248,9 @@ export class AppointmentsRepository {
           source.app_patient_dependent_id,
           params.targetPsychologistId,
           source.app_type,
-          source.app_reason,
+          storedChildAppReason,
           params.sourceAppId,
-          params.reason,
+          storedReferralReasonForChild,
         ],
       );
 

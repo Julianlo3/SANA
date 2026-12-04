@@ -22,7 +22,10 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "openapi:generate": "npm run build && node dist/openapi/generate-openapi.js",
     "docs:api": "npm run openapi:generate && redocly lint openapi/openapi.json && redocly build-docs openapi/openapi.json --output reports/openapi/index.html",
-    "docs:code": "typedoc --entryPointStrategy expand --readme none --customCss ./typedoc-custom.css --excludeInternal --treatWarningsAsErrors --out reports/code-docs src"
+    "docs:code": "typedoc --entryPointStrategy expand --readme none --customCss ./typedoc-custom.css --excludeInternal --treatWarningsAsErrors --out reports/code-docs src",
+    "crypto:keygen": "npm run build && node dist/crypto/keygen.js",
+    "crypto:migrate": "npm run build && node dist/crypto/migrate-encrypted-fields.js",
+    "crypto:migrate:dry-run": "npm run build && node dist/crypto/migrate-encrypted-fields.js --dry-run"
   },
   "dependencies": {
     "@nestjs/common": "^12.2.0",

@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { appConfig, validateEnvironment } from './config/app.config.js';
+import { CryptoModule } from './crypto/crypto.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AppointmentsModule } from './appointments/appointments.module.js';
@@ -31,6 +32,7 @@ import { AppService } from './app.service.js';
       useFactory: appConfig,
     }),
 
+    CryptoModule,
     AuthModule,
     UsersModule,
     AppointmentsModule,

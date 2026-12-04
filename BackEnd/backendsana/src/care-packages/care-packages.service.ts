@@ -4,8 +4,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { FIELD_AAD } from '../crypto/crypto.constants.js';
+import { CryptoService } from '../crypto/crypto.service.js';
 import { ScheduleService } from '../schedule/schedule.service.js';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
 import {
@@ -55,7 +58,39 @@ export class CarePackagesService {
   constructor(
     private readonly db: DataSource,
     private readonly schedule: ScheduleService,
+    @Optional() private readonly crypto?: CryptoService,
   ) {}
+
+  private decryptCarePackageRow<T extends Record<string, any>>(row: T): T {
+    if (!this.crypto || !row) return row;
+    return {
+      ...row,
+      ...(Object.prototype.hasOwnProperty.call(row, 'suggestionComment')
+        ? {
+            suggestionComment: this.crypto.decryptNullable(
+              row.suggestionComment,
+              FIELD_AAD.CARE_PACKAGE_SUGGESTION_COMMENT,
+            ),
+          }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(row, 'rejectionReason')
+        ? {
+            rejectionReason: this.crypto.decryptNullable(
+              row.rejectionReason,
+              FIELD_AAD.CARE_PACKAGE_REJECTION_REASON,
+            ),
+          }
+        : {}),
+      ...(Object.prototype.hasOwnProperty.call(row, 'closeReason')
+        ? {
+            closeReason: this.crypto.decryptNullable(
+              row.closeReason,
+              FIELD_AAD.CARE_PACKAGE_CLOSE_REASON,
+            ),
+          }
+        : {}),
+    };
+  }
 
   private validateSessionLimit(sessionLimit: number): void {
     if (
@@ -354,6 +389,14 @@ export class CarePackagesService {
         'El paciente ya cuenta con un paquete activo',
       );
 
+      const comment = dto.comment?.trim() ?? null;
+      const storedComment = this.crypto
+        ? this.crypto.encryptNullable(
+            comment,
+            FIELD_AAD.CARE_PACKAGE_SUGGESTION_COMMENT,
+          )
+        : comment;
+
       const rows = await m.query<any[]>(
         `INSERT INTO care_packages(
            cp_patient_person_id,
@@ -383,11 +426,11 @@ export class CarePackagesService {
           a.psy_id,
           dto.sessionLimit,
           dto.priority,
-          dto.comment?.trim() ?? null,
+          storedComment,
         ],
       );
 
-      return rows[0];
+      return this.decryptCarePackageRow(rows[0]);
     });
   }
 
@@ -395,7 +438,7 @@ export class CarePackagesService {
    * Secretary views all pending suggestions.
    */
   async findSuggestions() {
-    return this.db.query<any[]>(
+    const rows = await this.db.query<any[]>(
       `SELECT
          cp.cp_id AS "id",
          cp.cp_state AS state,
@@ -428,6 +471,7 @@ export class CarePackagesService {
          END,
          cp.cp_created_at ASC`,
     );
+    return rows.map((row) => this.decryptCarePackageRow(row));
   }
 
   /**
@@ -477,6 +521,13 @@ export class CarePackagesService {
         throw new BadRequestException('Solo se pueden rechazar paquetes en estado sugerido');
       }
 
+      const storedRejectionReason = this.crypto
+        ? this.crypto.encrypt(
+            dto.reason.trim(),
+            FIELD_AAD.CARE_PACKAGE_REJECTION_REASON,
+          )
+        : dto.reason.trim();
+
       await m.query(
         `UPDATE care_packages
          SET cp_state = 'rechazado',
@@ -484,7 +535,7 @@ export class CarePackagesService {
              cp_rejection_reason = $2,
              cp_reviewed_at = now()
          WHERE cp_id = $3`,
-        [secretaryId, dto.reason.trim(), id],
+        [secretaryId, storedRejectionReason, id],
       );
 
       return this.find(id);
@@ -517,6 +568,14 @@ export class CarePackagesService {
         'El paciente ya tiene un paquete activo',
       );
 
+      const comment = dto.comment?.trim() ?? null;
+      const storedComment = this.crypto
+        ? this.crypto.encryptNullable(
+            comment,
+            FIELD_AAD.CARE_PACKAGE_SUGGESTION_COMMENT,
+          )
+        : comment;
+
       const rows = await m.query<any[]>(
         `INSERT INTO care_packages(
            cp_patient_person_id,
@@ -546,7 +605,7 @@ export class CarePackagesService {
           secretaryId,
           dto.sessionLimit,
           dto.priority,
-          dto.comment?.trim() ?? null,
+          storedComment,
         ],
       );
       return rows[0];
@@ -564,7 +623,7 @@ export class CarePackagesService {
       stateFilter = `WHERE cp.cp_state = $1`;
     }
 
-    return this.db.query<any[]>(
+    const rows = await this.db.query<any[]>(
       `SELECT
          cp.cp_id AS "id",
          cp.cp_state AS state,
@@ -605,13 +664,14 @@ export class CarePackagesService {
          cp.cp_created_at DESC`,
       params,
     );
+    return rows.map((row) => this.decryptCarePackageRow(row));
   }
 
   /**
    * Consultant queries their own packages (and their dependents').
    */
   async findMyPackages(requesterId: number) {
-    return this.db.query<any[]>(
+    const rows = await this.db.query<any[]>(
       `SELECT
          cp.cp_id AS "id",
          cp.cp_state AS state,
@@ -651,6 +711,7 @@ export class CarePackagesService {
          cp.cp_created_at DESC`,
       [requesterId],
     );
+    return rows.map((row) => this.decryptCarePackageRow(row));
   }
 
   /**
@@ -690,7 +751,7 @@ export class CarePackagesService {
       [id],
     );
 
-    const row = rows[0];
+    const row = rows[0] ? this.decryptCarePackageRow(rows[0]) : undefined;
     if (!row) throw new NotFoundException('Paquete no encontrado');
 
     if (actor?.requesterId) {
@@ -915,6 +976,13 @@ export class CarePackagesService {
          )`,
         [id],
       );
+      const storedCloseReason = this.crypto
+        ? this.crypto.encryptNullable(
+            dto.reason ?? null,
+            FIELD_AAD.CARE_PACKAGE_CLOSE_REASON,
+          )
+        : (dto.reason ?? null);
+
       await m.query(
         `UPDATE care_packages
          SET cp_state = $1,
@@ -922,7 +990,7 @@ export class CarePackagesService {
              cp_closed_by = $2,
              cp_close_reason = $3
          WHERE cp_id = $4`,
-        [state, secretaryId, dto.reason ?? null, id],
+        [state, secretaryId, storedCloseReason, id],
       );
 
       return this.find(id);
@@ -1005,6 +1073,9 @@ export class CarePackagesService {
 
       const modality = dto.appType ?? p.app_type;
       const reason = dto.appReason?.trim() || null;
+      const storedReason = this.crypto
+        ? this.crypto.encryptNullable(reason, FIELD_AAD.APPOINTMENT_REASON)
+        : reason;
 
       if (!date) {
         if (await this.hasPsychologistAvailabilityNow(p.psy_id)) {
@@ -1042,7 +1113,7 @@ export class CarePackagesService {
               p.cp_patient_dependent_id,
               p.psy_id,
               modality,
-              reason,
+              storedReason,
             ],
           )
         )[0];
@@ -1089,7 +1160,7 @@ export class CarePackagesService {
             p.psy_id,
             date,
             modality,
-            reason,
+            storedReason,
             APPOINTMENT_DURATION_MINUTES,
           ],
         )

@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { clinicalNoteAad } from '../crypto/crypto.constants.js';
+import { CryptoService } from '../crypto/crypto.service.js';
 
 export interface ClinicalNoteRow {
   cnId: number;
@@ -35,7 +37,10 @@ export interface ClinicalNoteHistoryRow {
  */
 @Injectable()
 export class ClinicalNotesRepository {
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly crypto?: CryptoService,
+  ) { }
 
   /**
    * Creates a clinical note for an appointment
@@ -48,6 +53,12 @@ export class ClinicalNotesRepository {
     cnObservation: string;
     cnTermsAccepted: boolean;
   }): Promise<number> {
+    const encryptedObservation = this.crypto
+      ? this.crypto.encrypt(
+          params.cnObservation,
+          clinicalNoteAad(params.appId, params.psyId),
+        )
+      : params.cnObservation;
     const result = await this.dataSource.query<{ cn_id: number }[]>(
       `WITH note AS (
          INSERT INTO clinical_notes (app_id, psy_id, cn_observation)
@@ -66,7 +77,7 @@ export class ClinicalNotesRepository {
          WHERE $4::boolean
        )
        SELECT cn_id FROM note`,
-      [params.appId, params.psyId, params.cnObservation, params.cnTermsAccepted],
+      [params.appId, params.psyId, encryptedObservation, params.cnTermsAccepted],
     );
     return result[0].cn_id;
   }
@@ -93,7 +104,17 @@ export class ClinicalNotesRepository {
        WHERE cn_id = $1 AND psy_id = $2`,
       [cnId, psychologistId],
     );
-    return rows[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      ...row,
+      cnObservation: this.crypto
+        ? this.crypto.decrypt(
+            row.cnObservation,
+            clinicalNoteAad(row.appId, row.psyId),
+          )
+        : row.cnObservation,
+    };
   }
 
   /**
@@ -104,7 +125,7 @@ export class ClinicalNotesRepository {
    * @returns Array of clinical notes or empty array
    */
   async findByAppointment(appId: number, psychologistId: number): Promise<ClinicalNoteRow[]> {
-    return this.dataSource.query<ClinicalNoteRow[]>(
+    const rows = await this.dataSource.query<ClinicalNoteRow[]>(
       `SELECT
           cn_id AS "cnId",
           app_id AS "appId",
@@ -119,6 +140,14 @@ export class ClinicalNotesRepository {
        ORDER BY cn_created_at DESC`,
       [appId, psychologistId],
     );
+    if (!this.crypto) return rows;
+    return rows.map((row) => ({
+      ...row,
+      cnObservation: this.crypto!.decrypt(
+        row.cnObservation,
+        clinicalNoteAad(row.appId, row.psyId),
+      ),
+    }));
   }
 
   /**
@@ -132,7 +161,7 @@ export class ClinicalNotesRepository {
     requesterId: number,
     psychologistId: number,
   ): Promise<ClinicalNoteHistoryRow[]> {
-    return this.dataSource.query<ClinicalNoteHistoryRow[]>(
+    const rows = await this.dataSource.query<ClinicalNoteHistoryRow[]>(
       `SELECT
           cn.cn_id AS "cnId",
           cn.app_id AS "appId",
@@ -155,6 +184,14 @@ export class ClinicalNotesRepository {
        ORDER BY cn.cn_created_at ASC`,
       [requesterId, psychologistId],
     );
+    if (!this.crypto) return rows;
+    return rows.map((row) => ({
+      ...row,
+      cnObservation: this.crypto!.decrypt(
+        row.cnObservation,
+        clinicalNoteAad(row.appId, psychologistId),
+      ),
+    }));
   }
 
   /**
