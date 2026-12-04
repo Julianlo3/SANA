@@ -32,11 +32,13 @@ async function forward(
   context: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await context.params;
-  const isPublicAppointmentRequest =
-    request.method === "POST" && path.join("/") === "appointments/request";
+  const routePath = path.join("/");
+  const isPublicWithoutSession =
+    (request.method === "POST" && routePath === "appointments/request") ||
+    (request.method === "GET" && routePath === "manuals/user");
 
   let token: string | undefined;
-  if (!isPublicAppointmentRequest) {
+  if (!isPublicWithoutSession) {
     try {
       const accessToken = await auth0.getAccessToken();
       token = accessToken?.token;
@@ -76,12 +78,24 @@ async function forward(
 
   if (response.status === 204) return new Response(null, { status: 204 });
 
-  return new Response(await response.text(), {
+  const responseHeaders = new Headers({
+    "Content-Type":
+      response.headers.get("content-type") ?? "application/json",
+  });
+  for (const headerName of [
+    "content-disposition",
+    "content-length",
+    "cache-control",
+  ]) {
+    const value = response.headers.get(headerName);
+    if (value) {
+      responseHeaders.set(headerName, value);
+    }
+  }
+
+  return new Response(await response.arrayBuffer(), {
     status: response.status,
-    headers: {
-      "Content-Type":
-        response.headers.get("content-type") ?? "application/json",
-    },
+    headers: responseHeaders,
   });
 }
 

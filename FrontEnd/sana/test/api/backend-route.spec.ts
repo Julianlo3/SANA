@@ -73,4 +73,75 @@ describe("backend API route authentication forwarding", () => {
       "Bearer session-token",
     );
   });
+
+  it("downloads the public user manual without forwarding a session and preserves binary PDF bytes", async () => {
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0xff, 0xd8]);
+    mocks.fetch.mockResolvedValue(
+      new Response(pdfBytes, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition":
+            'attachment; filename="SANA_Manual_de_Usuario.pdf"',
+          "Content-Length": String(pdfBytes.byteLength),
+          "Cache-Control": "public, max-age=3600",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", mocks.fetch);
+
+    const response = await GET(
+      new Request("https://sana.example.com/api/backend/manuals/user"),
+      routeContext(["manuals", "user"]),
+    );
+
+    const [, options] = mocks.fetch.mock.calls[0] ?? [];
+    expect(response.status).toBe(200);
+    expect(mocks.getAccessToken).not.toHaveBeenCalled();
+    expect(options.headers).not.toHaveProperty("Authorization");
+    expect(response.headers.get("content-type")).toBe("application/pdf");
+    expect(response.headers.get("content-disposition")).toBe(
+      'attachment; filename="SANA_Manual_de_Usuario.pdf"',
+    );
+    expect(response.headers.get("content-length")).toBe(
+      String(pdfBytes.byteLength),
+    );
+    expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdfBytes);
+  });
+
+  it("forwards the session token and binary payload for the administrator technical manual", async () => {
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0xfe, 0x00]);
+    mocks.getAccessToken.mockResolvedValue({ token: "admin-token" });
+    mocks.fetch.mockResolvedValue(
+      new Response(pdfBytes, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition":
+            'attachment; filename="SANA_Manual_Tecnico.pdf"',
+          "Cache-Control": "private, no-store",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", mocks.fetch);
+
+    const response = await GET(
+      new Request("https://sana.example.com/api/backend/manuals/technical"),
+      routeContext(["manuals", "technical"]),
+    );
+
+    const [, options] = mocks.fetch.mock.calls[0] ?? [];
+    expect(response.status).toBe(200);
+    expect(mocks.getAccessToken).toHaveBeenCalledOnce();
+    expect(options.headers).toHaveProperty(
+      "Authorization",
+      "Bearer admin-token",
+    );
+    expect(response.headers.get("content-disposition")).toBe(
+      'attachment; filename="SANA_Manual_Tecnico.pdf"',
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdfBytes);
+  });
 });
