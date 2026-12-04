@@ -167,6 +167,18 @@ describe('CryptoService', () => {
     expect(emailHashA).not.toBe(donorHash);
   });
 
+  it('passes through plaintext when explicitly disabled for non-production test deployments', () => {
+    const disabled = CryptoService.fromConfig({
+      enabled: false,
+      dataEncryptionKeys: `v1:${KEY_V1_B64}`,
+    });
+
+    expect(disabled.isEnabled()).toBe(false);
+    expect(disabled.encrypt('dato de prueba', FIELD_AAD.APPOINTMENT_REASON)).toBe(
+      'dato de prueba',
+    );
+  });
+
   it('generates Render secret keys compatible with key ring validation', () => {
     const generated = generateEncryptionEnvSecrets('v3');
     const ring = parseEncryptionKeyRing(generated.dataEncryptionKeysEnv, generated.keyId);

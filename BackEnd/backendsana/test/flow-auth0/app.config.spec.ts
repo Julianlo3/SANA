@@ -71,7 +71,33 @@ describe('validateEnvironment', () => {
       NODE_ENV: 'production',
       DATABASE_SSL: true,
       DATABASE_SSL_REJECT_UNAUTHORIZED: true,
+      ENABLE_DATA_ENCRYPTION: true,
     });
+  });
+
+  it('allows disabling encryption in non-production SSL test environments, but forbids it in production', () => {
+    expect(
+      validateEnvironment({
+        ...environment,
+        NODE_ENV: 'test',
+        DATABASE_SSL: true,
+        ENABLE_DATA_ENCRYPTION: false,
+      }),
+    ).toMatchObject({
+      NODE_ENV: 'test',
+      DATABASE_SSL: true,
+      ENABLE_DATA_ENCRYPTION: false,
+    });
+
+    expect(() =>
+      validateEnvironment({
+        ...environment,
+        NODE_ENV: 'production',
+        DATABASE_SSL: true,
+        ENABLE_DATA_ENCRYPTION: false,
+        DATA_ENCRYPTION_KEYS: validEncryptionKey,
+      }),
+    ).toThrow('ENABLE_DATA_ENCRYPTION cannot be false when NODE_ENV=production');
   });
 
   it('rejects malformed DATA_ENCRYPTION_KEYS or mismatched DATA_ENCRYPTION_ACTIVE_KEY_ID', () => {

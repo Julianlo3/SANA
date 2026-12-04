@@ -50,6 +50,7 @@ export function validateEnvironment(environment: Record<string, unknown>) {
     DATABASE_NAME: Joi.string().required(),
     DATABASE_SSL: Joi.boolean().default(false),
     DATABASE_SSL_REJECT_UNAUTHORIZED: Joi.boolean().default(true),
+    ENABLE_DATA_ENCRYPTION: Joi.boolean().default(true),
     DATA_ENCRYPTION_KEYS: Joi.string().trim().allow('').optional(),
     DATA_ENCRYPTION_ACTIVE_KEY_ID: Joi.string().trim().allow('').optional(),
     BLIND_INDEX_KEY: Joi.string().trim().allow('').optional(),
@@ -67,9 +68,18 @@ export function validateEnvironment(environment: Record<string, unknown>) {
 
   const validated = value as Record<string, unknown>;
   const isOpenApiGeneration = String(validated.GENERATE_OPENAPI ?? '') === 'true';
+  const encryptionEnabled = validated.ENABLE_DATA_ENCRYPTION !== false;
+
+  if (!isOpenApiGeneration && validated.NODE_ENV === 'production' && !encryptionEnabled) {
+    throw new Error(
+      'Environment validation error: ENABLE_DATA_ENCRYPTION cannot be false when NODE_ENV=production',
+    );
+  }
+
   const requiresEncryption =
     !isOpenApiGeneration &&
-    (validated.NODE_ENV === 'production' || validated.DATABASE_SSL === true);
+    (validated.NODE_ENV === 'production' ||
+      (validated.DATABASE_SSL === true && encryptionEnabled));
   const rawEncryptionKeys =
     typeof validated.DATA_ENCRYPTION_KEYS === 'string'
       ? validated.DATA_ENCRYPTION_KEYS.trim()
@@ -89,27 +99,29 @@ export function validateEnvironment(environment: Record<string, unknown>) {
     );
   }
 
-  if (rawEncryptionKeys) {
-    try {
-      parseEncryptionKeyRing(rawEncryptionKeys, activeKeyId);
-    } catch (cryptoError) {
+  if (encryptionEnabled) {
+    if (rawEncryptionKeys) {
+      try {
+        parseEncryptionKeyRing(rawEncryptionKeys, activeKeyId);
+      } catch (cryptoError) {
+        throw new Error(
+          `Environment validation error: ${(cryptoError as Error).message}`,
+        );
+      }
+    } else if (activeKeyId) {
       throw new Error(
-        `Environment validation error: ${(cryptoError as Error).message}`,
+        'Environment validation error: DATA_ENCRYPTION_ACTIVE_KEY_ID requires DATA_ENCRYPTION_KEYS',
       );
     }
-  } else if (activeKeyId) {
-    throw new Error(
-      'Environment validation error: DATA_ENCRYPTION_ACTIVE_KEY_ID requires DATA_ENCRYPTION_KEYS',
-    );
-  }
 
-  if (rawBlindIndexKey) {
-    try {
-      parseBlindIndexKey(rawBlindIndexKey);
-    } catch (cryptoError) {
-      throw new Error(
-        `Environment validation error: ${(cryptoError as Error).message}`,
-      );
+    if (rawBlindIndexKey) {
+      try {
+        parseBlindIndexKey(rawBlindIndexKey);
+      } catch (cryptoError) {
+        throw new Error(
+          `Environment validation error: ${(cryptoError as Error).message}`,
+        );
+      }
     }
   }
 

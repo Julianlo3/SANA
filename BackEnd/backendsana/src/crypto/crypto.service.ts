@@ -22,6 +22,8 @@ import {
 
 /** Configuration values accepted by {@link CryptoService.fromConfig}. */
 export interface CryptoServiceConfig {
+  /** Whether application-level encryption is enabled (defaults to true). */
+  enabled?: boolean;
   /** Comma-separated versioned keys (`v1:<base64_or_hex>`). */
   dataEncryptionKeys?: string;
   /** Optional key ID to use for new encryptions (defaults to first key). */
@@ -42,6 +44,22 @@ export class CryptoService {
   private readonly blindIndexKey: Buffer | null;
 
   constructor(@Optional() configService?: ConfigService) {
+    const rawEnabled =
+      configService?.get<boolean | string>('ENABLE_DATA_ENCRYPTION') ??
+      process.env.ENABLE_DATA_ENCRYPTION;
+    const enabled =
+      rawEnabled === undefined || rawEnabled === ''
+        ? true
+        : String(rawEnabled).toLowerCase() !== 'false';
+    const nodeEnv =
+      configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+
+    if (!enabled && nodeEnv === 'production') {
+      throw new Error(
+        'ENABLE_DATA_ENCRYPTION cannot be false when NODE_ENV=production',
+      );
+    }
+
     const rawKeys =
       configService?.get<string>('DATA_ENCRYPTION_KEYS') ??
       process.env.DATA_ENCRYPTION_KEYS;
@@ -53,6 +71,7 @@ export class CryptoService {
       process.env.BLIND_INDEX_KEY;
 
     const initialized = CryptoService.initializeKeys({
+      enabled,
       dataEncryptionKeys: rawKeys,
       activeKeyId: explicitActiveKeyId,
       blindIndexKey: rawBlindIndexKey,
@@ -60,7 +79,11 @@ export class CryptoService {
     this.keyRing = initialized.keyRing;
     this.blindIndexKey = initialized.blindIndexKey;
 
-    if (!this.keyRing && process.env.GENERATE_OPENAPI !== 'true') {
+    if (!enabled && process.env.GENERATE_OPENAPI !== 'true') {
+      this.logger.warn(
+        'Field-level encryption is explicitly disabled via ENABLE_DATA_ENCRYPTION=false (allowed only outside production).',
+      );
+    } else if (!this.keyRing && process.env.GENERATE_OPENAPI !== 'true') {
       this.logger.warn(
         'DATA_ENCRYPTION_KEYS is not configured; field-level encryption is running in passthrough mode (allowed only outside production/SSL).',
       );
@@ -88,6 +111,9 @@ export class CryptoService {
     keyRing: EncryptionKeyRing | null;
     blindIndexKey: Buffer | null;
   } {
+    if (config.enabled === false) {
+      return { keyRing: null, blindIndexKey: null };
+    }
     const trimmedKeys = config.dataEncryptionKeys?.trim();
     const keyRing = trimmedKeys
       ? parseEncryptionKeyRing(trimmedKeys, config.activeKeyId)

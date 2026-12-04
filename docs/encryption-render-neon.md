@@ -56,6 +56,17 @@ DATABASE_SSL_REJECT_UNAUTHORIZED=true
 3. **Fail-closed:** si `NODE_ENV=production` o `DATABASE_SSL=true` y falta `DATA_ENCRYPTION_KEYS` (o el formato no decodifica a exactamente 32 bytes), el backend **rehúsa iniciar** para evitar guardar datos clasificados en texto plano.
 4. **Separación de privilegios:** el DBA o cualquier persona con acceso a la consola de **Neon** no debe tener acceso al dashboard de **Render**.
 
+### Ambiente exclusivo de pruebas (Render + Neon sin cifrar)
+
+Si mantienes un despliegue separado solo para pruebas con datos ficticios donde necesitas inspeccionar los campos en texto plano en Neon:
+
+- `NODE_ENV=test` (o `staging` / `development`; **nunca** `production`)
+- `DATABASE_SSL=true`
+- `ENABLE_DATA_ENCRYPTION=false`
+- No definas `DATA_ENCRYPTION_KEYS` (incluso si está heredada, el servicio permanecerá en modo passthrough mientras `NODE_ENV !== 'production'`).
+
+> **Importante:** ese despliegue debe apuntar a una base de datos Neon exclusiva de pruebas con datos ficticios (sin filas ya cifradas `enc:v1:...`). En `NODE_ENV=production`, `ENABLE_DATA_ENCRYPTION=false` es rechazado al iniciar.
+
 ## 4. Migrar la base de datos existente en Neon (sin downtime)
 
 1. Ejecuta la migración SQL idempotente en el SQL Editor de Neon (o `psql`):
