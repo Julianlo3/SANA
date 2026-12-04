@@ -2,7 +2,7 @@
 
 **Fundación Dejando Huellas Felices**
 
-**Código:** FDHF-WEB-TC-01 · **Versión:** 1.0 · **Vigente desde:** la fecha de su publicación en la página web de la Fundación
+**Código:** FDHF-WEB-TC-01 · **Versión:** 2.0 · **Vigente desde:** la fecha de su publicación en la página web de la Fundación
 
 ## 1. Quiénes somos y qué es SANA
 
@@ -27,32 +27,36 @@ Al usar SANA aceptas estos términos y la Política de Tratamiento de Datos Pers
 
 ## 4. Solicitud de citas
 
-1. **Primera cita:** en el formulario público eliges un horario disponible para la cita de evaluación, que dura 1 hora. Al enviar el formulario, esa cita queda confirmada y te llega la confirmación por correo electrónico y WhatsApp. El profesional se asigna después.
-2. **Citas siguientes:** las pides desde tu cuenta o por los canales de la Fundación. Son solicitudes: la asistente de la Fundación te contactará para confirmar la fecha.
-3. Quien pide la cita se compromete a dar datos verdaderos y completos. Si los datos son falsos, la Fundación puede cancelar la solicitud.
-4. La atención de población vulnerable y de niños, niñas y adolescentes es gratuita, según los criterios de la Fundación. Otros servicios (adultos, pareja, familia) pueden tener costo, que se informa antes de la primera sesión.
-5. Antes de la primera sesión se firma el consentimiento informado. La atención psicológica se rige por ese documento.
+1. **Primera cita:** en el formulario público eliges un horario disponible para la cita de evaluación, que dura 40 minutos. Al enviar el formulario, la cita queda confirmada y se te asigna un profesional. Te llegan por correo electrónico la confirmación y una invitación de calendario. Si no hay horarios disponibles en los próximos 30 días, puedes enviar la solicitud sin fecha y la Fundación te contactará para agendarla.
+2. **Modalidad:** la atención presencial es solo para personas que viven en el departamento del Huila. Si vives en otro departamento, puedes pedir atención virtual.
+3. **Citas siguientes:** las pides desde tu cuenta o por los canales de la Fundación. Son solicitudes: la Fundación te contactará para confirmar la fecha y te llegará la confirmación por correo electrónico.
+4. **Paquetes de sesiones:** después de la evaluación, el profesional puede proponer un paquete de entre 3 y 12 sesiones, que la Fundación revisa antes de activarlo. Las sesiones se piden desde «Mis paquetes» en tu cuenta o por los canales de la Fundación, siempre con el mismo profesional, y se confirman igual que las citas siguientes. Cuando el paquete termina, puedes pedir allí una valoración de continuidad.
+5. **Remisión:** la Fundación puede remitir tu evaluación a otro de sus profesionales.
+6. Quien pide la cita se compromete a dar datos verdaderos y completos. Si los datos son falsos, la Fundación puede cancelar la solicitud.
+7. La atención de población vulnerable y de niños, niñas y adolescentes es gratuita, según los criterios de la Fundación. Otros servicios (adultos, pareja, familia) pueden tener costo, que se informa antes de la primera sesión.
+8. Antes de la primera sesión se firma el consentimiento informado. La atención psicológica se rige por ese documento.
 
-## 5. Cancelaciones
+## 5. Cancelaciones e inasistencias
 
 - Desde tu cuenta puedes retirar una solicitud que aún no está confirmada o cancelar una cita confirmada. También puedes pedirlo escribiendo a la Fundación. Te pedimos avisar con la mayor anticipación posible.
 - No es posible reprogramar desde la plataforma: se cancela la cita y se pide una nueva.
 - La Fundación puede reprogramar o cancelar una cita por fuerza mayor o ausencia del profesional, y te avisará lo antes posible.
+- Si la persona atendida no llega o no se conecta dentro de los 20 minutos siguientes a la hora de inicio, la cita puede quedar registrada como inasistencia.
 
 ## 6. Cuenta opcional
 
 - No necesitas una cuenta para pedir la primera cita.
 - Inicias sesión con la cuenta de Google del mismo correo que usaste en tu solicitud.
-- Con la cuenta puedes ver tus citas, pedir una nueva para ti o para un menor a tu cargo, retirar solicitudes, cancelar citas y actualizar tu nombre, teléfono, fecha de nacimiento, género, residencia y población vulnerable. El correo y el número de documento no se pueden cambiar.
+- Con la cuenta puedes ver tus citas, pedir una nueva para ti o para un menor a tu cargo, pedir las sesiones de tus paquetes, retirar solicitudes, cancelar citas y actualizar tu nombre, teléfono, fecha de nacimiento, género, residencia y población vulnerable. El correo y el número de documento no se pueden cambiar.
 - Eres responsable de mantener segura tu cuenta de Google. Si crees que alguien entró a tu cuenta, avisa a la Fundación.
 - La Fundación puede suspender cuentas que se usen de forma indebida.
 
 ## 7. Donaciones
 
 1. Las donaciones son voluntarias y se destinan a la labor social de la Fundación.
-2. Los pagos en línea los procesa Wompi (tarjeta de crédito o débito, PSE, transferencia Bancolombia o Nequi). Las condiciones de Wompi aplican al pago. La Fundación no guarda datos de tarjetas ni cuentas bancarias.
-3. Para donar se piden tu nombre y tu correo. Wompi te envía el comprobante de pago a ese correo.
-4. Puedes cubrir de forma voluntaria la comisión de Wompi, que la página calcula con su tarifa pública, para que la Fundación reciba el aporte completo.
+2. Los pagos en línea los procesa Wompi, con los medios de pago que tenga habilitados (por ejemplo, tarjeta de crédito o débito, PSE, Nequi o transferencia Bancolombia). Las condiciones de Wompi aplican al pago. La Fundación no guarda datos de tarjetas ni cuentas bancarias.
+3. En la ventana de pago, Wompi te pide tus datos de contacto. SANA recibe de Wompi tu nombre, tu correo, el medio de pago y el estado de la transacción. Wompi te envía el comprobante de pago y, cuando el pago se aprueba, la Fundación te envía un correo de agradecimiento.
+4. Puedes elegir cubrir la comisión estimada de Wompi, incluido el IVA sobre la comisión, para que la Fundación reciba el aporte completo. La página muestra el cálculo, hecho con la tarifa pública de Wompi, antes de pagar. Es voluntario.
 5. Si pagas por PSE o transferencia, la donación puede quedar pendiente; se registra cuando el banco la aprueba.
 6. Una donación no da derecho a servicios ni a contraprestaciones.
 7. **Reembolsos:** solo por error en el monto o pago duplicado. Debes pedirlo al correo de la Fundación dentro de los 15 días calendario siguientes a la donación. Las comisiones de la pasarela de pago pueden no ser reembolsables.
@@ -68,11 +72,11 @@ Los textos, logos, fotografías y diseños de SANA son de la Fundación o se usa
 
 ## 10. Disponibilidad y responsabilidad
 
-La Fundación procura que SANA esté disponible y sea segura, pero puede haber interrupciones por mantenimiento o por fallas de proveedores externos (alojamiento, inicio de sesión, correo electrónico, WhatsApp, Wompi). La Fundación no responde por daños causados por esas fallas ni por el mal uso de la plataforma por parte de los usuarios.
+La Fundación procura que SANA esté disponible y sea segura, pero puede haber interrupciones por mantenimiento o por fallas de proveedores externos (alojamiento, inicio de sesión, correo electrónico, calendario, Wompi). La Fundación no responde por daños causados por esas fallas ni por el mal uso de la plataforma por parte de los usuarios.
 
 ## 11. Cambios
 
-La Fundación puede actualizar estos términos. Los cambios se publican en esta página con su fecha. Usar SANA después de un cambio significa aceptarlo.
+La Fundación puede actualizar estos términos. Los cambios se publican en esta página con su fecha. Usar SANA después de un cambio significa aceptarlo. Si tienes cuenta, te pediremos aceptar la nueva versión la próxima vez que entres. Esta versión 2.0 reemplaza la versión 1.0, publicada el 20 de noviembre de 2026.
 
 ## 12. Ley aplicable y contacto
 
