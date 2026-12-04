@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { FIELD_AAD } from '../crypto/crypto.constants.js';
+import { CryptoService } from '../crypto/crypto.service.js';
 
 export interface EmailOutboxRow {
   email_id: number;
@@ -15,7 +17,10 @@ export interface EmailOutboxRow {
  */
 @Injectable()
 export class EmailRepository {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly crypto?: CryptoService,
+  ) {}
 
   /**
    * Enqueues an email for sending.
@@ -28,11 +33,24 @@ export class EmailRepository {
     text: string;
     html?: string;
   }): Promise<number> {
+    const encryptedTo = this.crypto
+      ? this.crypto.encrypt(params.to, FIELD_AAD.EMAIL_OUTBOX_TO)
+      : params.to;
+    const encryptedSubject = this.crypto
+      ? this.crypto.encrypt(params.subject, FIELD_AAD.EMAIL_OUTBOX_SUBJECT)
+      : params.subject;
+    const encryptedText = this.crypto
+      ? this.crypto.encrypt(params.text, FIELD_AAD.EMAIL_OUTBOX_TEXT)
+      : params.text;
+    const encryptedHtml = this.crypto
+      ? this.crypto.encryptNullable(params.html ?? null, FIELD_AAD.EMAIL_OUTBOX_HTML)
+      : (params.html ?? null);
+
     const rows = await this.dataSource.query<{ email_id: number }[]>(
       `INSERT INTO email_outbox (email_to, email_subject, email_text, email_html)
        VALUES ($1, $2, $3, $4)
        RETURNING email_id`,
-      [params.to, params.subject, params.text, params.html ?? null],
+      [encryptedTo, encryptedSubject, encryptedText, encryptedHtml],
     );
     return rows[0].email_id;
   }
@@ -72,7 +90,28 @@ export class EmailRepository {
     );
     // TypeORM 1.x exposes UPDATE ... RETURNING as [rows, affectedCount], while
     // a SELECT-like driver response is just rows. Normalize both forms.
-    return Array.isArray(result[0]) ? result[0] : (result as EmailOutboxRow[]);
+    const rows = Array.isArray(result[0])
+      ? result[0]
+      : (result as EmailOutboxRow[]);
+    if (!this.crypto) {
+      return rows;
+    }
+    return rows.map((row) => ({
+      ...row,
+      email_to: this.crypto!.decrypt(row.email_to, FIELD_AAD.EMAIL_OUTBOX_TO),
+      email_subject: this.crypto!.decrypt(
+        row.email_subject,
+        FIELD_AAD.EMAIL_OUTBOX_SUBJECT,
+      ),
+      email_text: this.crypto!.decrypt(
+        row.email_text,
+        FIELD_AAD.EMAIL_OUTBOX_TEXT,
+      ),
+      email_html: this.crypto!.decryptNullable(
+        row.email_html,
+        FIELD_AAD.EMAIL_OUTBOX_HTML,
+      ),
+    }));
   }
 
   /**

@@ -51,8 +51,7 @@ export class Person {
 
   @Column({
     name: 'per_vulnerabilities',
-    type: 'varchar',
-    length: 75,
+    type: 'text',
     array: true,
     nullable: true,
   })

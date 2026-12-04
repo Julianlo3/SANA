@@ -5,9 +5,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { clinicalNoteAad, FIELD_AAD } from '../crypto/crypto.constants.js';
+import { CryptoService } from '../crypto/crypto.service.js';
 import { Person, PersonState } from '../users/entities/person.entity.js';
 import { PersonRol } from '../users/entities/person-rol.entity.js';
 import { Rol } from '../users/entities/rol.entity.js';
@@ -48,6 +51,7 @@ export class ConsultantsService {
     @InjectRepository(Psychologist)
     private readonly psychologistRepository: Repository<Psychologist>,
     private readonly dataSource: DataSource,
+    @Optional() private readonly crypto?: CryptoService,
   ) { }
 
   /**
@@ -165,7 +169,7 @@ export class ConsultantsService {
       }
 
       this.logger.log(
-        `Module:consultants, Function:create, result-success: personId-${created.perId}, identityDocument-${dto.identityDocument}, createdBy-${createdByUserId}`,
+        `Module:consultants, Function:create, result-success: personId-${created.perId}, createdBy-${createdByUserId}`,
       );
 
       return this.toResponse(manager, created.perId);
@@ -350,6 +354,17 @@ export class ConsultantsService {
     const careRecords: PsychologistConsultantRecordResponse['careRecords'] = [];
 
     for (const row of rows) {
+      const decryptedReason = this.crypto
+        ? this.crypto.decryptNullable(row.appReason, FIELD_AAD.APPOINTMENT_REASON)
+        : row.appReason;
+      const decryptedObservation =
+        row.cnObservation !== null && this.crypto
+          ? this.crypto.decrypt(
+              row.cnObservation,
+              clinicalNoteAad(row.appId, psychologistId),
+            )
+          : row.cnObservation;
+
       let appointment = appointments.get(row.appId);
       if (!appointment) {
         appointment = {
@@ -357,7 +372,7 @@ export class ConsultantsService {
           state: row.appState,
           appDate: row.appDate,
           duration: row.appDuration,
-          reason: row.appReason,
+          reason: decryptedReason,
           patientType: row.patientType,
           patientName: row.patientName,
           patientDependentId: row.patientDependentId,
@@ -368,19 +383,19 @@ export class ConsultantsService {
 
       if (
         row.cnId !== null &&
-        row.cnObservation !== null &&
+        decryptedObservation !== null &&
         row.cnCreatedAt !== null
       ) {
         appointment.clinicalNotes.push({
           id: row.cnId,
-          observation: row.cnObservation,
+          observation: decryptedObservation,
           createdAt: row.cnCreatedAt,
         });
         careRecords.push({
           id: row.cnId,
           appointmentId: row.appId,
           attendedAt: row.appDate,
-          observation: row.cnObservation,
+          observation: decryptedObservation,
           patientType: row.patientType,
           patientName: row.patientName,
           patientDependentId: row.patientDependentId,

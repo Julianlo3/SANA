@@ -31,6 +31,8 @@ import type {
   UserRoleResponse,
 } from './interfaces/user-response.interface.js';
 import { ASSIGNABLE_ROLES } from './users.constants.js';
+import { personVulnerabilitiesAad } from '../crypto/crypto.constants.js';
+import { CryptoService } from '../crypto/crypto.service.js';
 import { EmailService } from '../email/email.service.js';
 import { buildAccountCreatedEmail } from '../email/templates/index.js';
 
@@ -93,6 +95,7 @@ export class UsersService {
     private readonly dataSource: DataSource,
     private readonly securityLogService: SecurityLogService,
     @Optional() private readonly emailService?: EmailService,
+    @Optional() private readonly crypto?: CryptoService,
   ) {}
 
   private readonly logger = new Logger(UsersService.name);
@@ -243,7 +246,12 @@ export class UsersService {
       const vulnerabilities = this.normalizeVulnerabilities(
         dto.vulnerabilities,
       );
-      person.perVulnerabilities = vulnerabilities;
+      person.perVulnerabilities = this.crypto
+        ? this.crypto.encryptArray(
+            vulnerabilities,
+            personVulnerabilitiesAad(person.perId),
+          )
+        : vulnerabilities;
     }
   }
 
@@ -292,7 +300,14 @@ export class UsersService {
       birthdate: person.perBirthdate,
       gender: person.perGender,
       residenceZone: isConsultant ? person.perResidenceZone : null,
-      vulnerabilities: isConsultant ? person.perVulnerabilities : null,
+      vulnerabilities: isConsultant
+        ? this.crypto
+          ? this.crypto.decryptArray(
+              person.perVulnerabilities,
+              personVulnerabilitiesAad(person.perId),
+            )
+          : person.perVulnerabilities
+        : null,
       canEditConsultantFields: isConsultant,
     };
   }

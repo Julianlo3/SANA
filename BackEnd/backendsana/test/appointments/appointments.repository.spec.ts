@@ -196,7 +196,7 @@ describe('AppointmentsRepository.createRequest', () => {
       appReason: null,
     });
 
-    expect(manager.query.mock.calls[2][0]).toContain('SET per_vulnerabilities = $2::varchar(75)[]');
+    expect(manager.query.mock.calls[2][0]).toContain('SET per_vulnerabilities = $2::text[]');
     expect(manager.query.mock.calls[2][1]).toEqual([7, ['Población migrante']]);
   });
 
