@@ -550,11 +550,13 @@ export function useConsultationRequestForm(patientType: PatientType) {
     setServerErrors({});
 
     try {
-      const result = await submitConsultationRequest(buildPayload(submitted));
+      const payload = buildPayload(submitted);
+      const result = await submitConsultationRequest(payload);
 
       const params = new URLSearchParams({
         radicado: String(result.appId),
       });
+      if (payload.appDate) params.set("horario", payload.appDate);
 
       router.push(`/solicitar-cita/confirmacion?${params.toString()}`);
       return [];

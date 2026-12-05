@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import PublicHeader from "@/components/navigation/public-header";
 import PublicFooter from "@/components/navigation/public-footer";
 import InlineMessage from "@/components/feedback/inline-message";
@@ -9,6 +9,7 @@ import EmergencyNotice from "@/components/legal/emergency-notice";
 import TextField from "@/components/forms/text-field";
 import Button from "@/components/ui/button";
 import { REQUEST_CONTENT } from "@/content/consultation-request";
+import { SELF_REQUEST_NOTICE } from "@/content/legal";
 import { keepDigits } from "@/lib/format/text";
 import { VULNERABLE_POPULATION_OPTIONS } from "@/config/vulnerable-population";
 import AppointmentModeField from "../components/appointment-mode-field";
@@ -357,9 +358,9 @@ export default function SelfRequestPage() {
               </label>
 
               <p className="mt-4 rounded-xl bg-primary-soft/40 p-4 text-sm text-text-muted">
-                Si eliges un horario disponible, te contactaremos para
-                confirmar la cita. Si no hay horarios, tu solicitud quedará
-                pendiente y secretaría coordinará contigo una fecha y hora.
+                Si eliges un horario, tu cita queda confirmada al enviar la
+                solicitud. Si no hay horarios, tu solicitud quedará pendiente
+                y secretaría coordinará contigo una fecha y hora.
               </p>
             </fieldset>
 
@@ -376,12 +377,19 @@ export default function SelfRequestPage() {
               disabled={isSaving}
             />
 
-            <DataPolicyConsent
-              checked={values.hasAcceptedDataPolicy}
-              onChange={toggleDataPolicy}
-              error={errors.hasAcceptedDataPolicy}
-              policyType="data_treatment"
-            />
+            <div className="space-y-3">
+              <p className="flex items-start gap-2 text-xs leading-relaxed text-text-muted">
+                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+                {SELF_REQUEST_NOTICE}
+              </p>
+
+              <DataPolicyConsent
+                checked={values.hasAcceptedDataPolicy}
+                onChange={toggleDataPolicy}
+                error={errors.hasAcceptedDataPolicy}
+                policyType="data_treatment"
+              />
+            </div>
 
             {errorSummary.length > 0 && (
               <InlineMessage tone="error">

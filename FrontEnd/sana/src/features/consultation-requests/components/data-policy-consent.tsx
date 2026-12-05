@@ -21,6 +21,8 @@ type Props = {
    */
   label?: string;
   disabled?: boolean;
+  /** Appends the privacy policy link when the text does not mention it. */
+  showPolicyLink?: boolean;
 };
 
 /**
@@ -43,6 +45,7 @@ export default function DataPolicyConsent({
   policyType,
   label,
   disabled = false,
+  showPolicyLink = true,
 }: Props) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
@@ -92,7 +95,7 @@ export default function DataPolicyConsent({
               </output>
           )}
             {!text && !isLoading && placeholder}
-          {!(text && mentionsPrivacyPolicy(text)) && (
+          {showPolicyLink && !(text && mentionsPrivacyPolicy(text)) && (
             <>
               {" "}
               <a

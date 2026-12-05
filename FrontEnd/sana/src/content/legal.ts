@@ -1,6 +1,6 @@
 /**
  * Approved legal copy displayed in the application.
- * (DataBase/policies/avisos-casillas.md, FDHF-WEB-AV-01 v1.0).
+ * (DataBase/policies/avisos-casillas.md, FDHF-WEB-AV-01 v1.1).
  * Consent text stored in `policy_documents` is fetched from the backend.
  * This module contains notices and consent controls without a policy type.
  */
@@ -32,6 +32,14 @@ export const GENERAL_NOTICE = {
   afterEmail: ". Consulta nuestra",
 } as const;
 
+/** Section 2: notice above the consent control for self requests. */
+export const SELF_REQUEST_NOTICE =
+  "Tus datos serán usados por la Fundación Dejando Huellas Felices para gestionar tu solicitud, agendar tu cita de evaluación, asignarte un profesional y enviarte por correo electrónico la confirmación y la cancelación de tus citas, con una invitación de calendario. Las preguntas sobre motivo de consulta y población vulnerable son opcionales: tratan datos sensibles y no tienes que responderlas para pedir tu cita.";
+
+/** Section 3: notice above the consent controls for dependent requests. */
+export const GUARDIAN_REQUEST_NOTICE =
+  "Los datos de niños, niñas y adolescentes se tratan con especial cuidado y siempre en su interés superior. Los usaremos para gestionar la cita y la atención psicológica, y para comunicarnos contigo como su representante. Antes de la primera sesión verificaremos tu parentesco y firmarás el consentimiento informado. La pregunta sobre el motivo de consulta es opcional.";
+
 /** Section 3: first consent control for dependent requests. */
 export const GUARDIAN_DATA_TREATMENT_CONSENT =
   "Soy mayor de edad, soy madre, padre o familiar a cargo del menor para quien pido la cita, y la información que doy es verdadera. Autorizo a la Fundación Dejando Huellas Felices para tratar mis datos personales según la Política de Tratamiento de Datos Personales, que leí y acepto, y para verificar mi parentesco.";
@@ -60,7 +68,7 @@ export const DONATION_NOTICE =
 /** Section 8: assistant call script. */
 export const ASSISTANT_SCRIPT = {
   title: "Guion para leer antes de registrar los datos",
-  text: "Le informo que la Fundación Dejando Huellas Felices guardará sus datos en nuestra plataforma para gestionar su cita y enviarle por correo electrónico y WhatsApp la confirmación y los recordatorios de sus citas. Las preguntas sobre motivo de consulta y población vulnerable son opcionales. Puede consultar nuestra Política de Tratamiento de Datos Personales en fundacionhuellitas.vercel.app/politica-de-datos y pedir cambios o la eliminación de sus datos al correo fun.dejandohuellasfelices@gmail.com. ¿Autoriza el tratamiento de sus datos?",
+  text: "Le informo que la Fundación Dejando Huellas Felices guardará sus datos en nuestra plataforma para gestionar su cita y enviarle por correo electrónico la confirmación de sus citas y una invitación de calendario. Las preguntas sobre motivo de consulta y población vulnerable son opcionales. Puede consultar nuestra Política de Tratamiento de Datos Personales en fundacionhuellasfelices.vercel.app/politica-de-datos y pedir cambios o la eliminación de sus datos al correo fun.dejandohuellasfelices@gmail.com. ¿Autoriza el tratamiento de sus datos?",
   whatsappNote:
     "Por WhatsApp se envía el mismo texto con el enlace y se guarda la respuesta \"Sí autorizo\" como prueba. Si la persona no autoriza, no se registran sus datos.",
 } as const;

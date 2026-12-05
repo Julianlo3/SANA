@@ -83,8 +83,8 @@ export default function EvaluationAppointmentSection({
           <p className="mt-1 text-xs leading-relaxed text-text-muted">
             Selecciona el horario que mejor se adapte a tu disponibilidad. Las
             citas de evaluación tienen una duración de{" "}
-            <strong>40 minutos</strong>. El profesional se asignará una vez
-            confirmada tu solicitud.
+            <strong>40 minutos</strong>. El profesional se asigna según el
+            horario que elijas.
           </p>
           {canRequestWithoutSlot && (
             <p className="mt-2 text-xs font-medium text-primary-dark">
